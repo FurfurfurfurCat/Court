@@ -10,31 +10,34 @@ you actually play in.
 
 - Pick a date and a range of days (up to 2 weeks)
 - Filter by slot length (30 / 60 / 90 / 120 min) and a from–to window
-- Every listed time deep-links straight to that court's booking page
+- Times open the booking page. Council courts require choosing the date and time again.
 - Weather per day, so you can skip the wet ones
 - Venue address, phone, email, rates and a maps link on every card
 
-Rates link to the venue's official pricing or booking page. Published hourly
-prices are shown where available; venues that calculate the fee after a court,
-date and time are selected are labelled **Live price shown during booking**.
+Select venues and choose **Save selection** to recall them with **★ Favourites**.
+**Today** and **Tomorrow** select one day. **Weekend** selects the upcoming
+Saturday and Sunday, or just Sunday when used on Sunday. **Check Availability**
+refreshes the selected dates. Adjust From, To or Duration to filter the current
+results instantly, then use **Filter Results** to jump to them. Open **Rates &
+contact** on a result for the casual hire details. Confirm prices when booking.
 
 ## Venues
 
-Eight of the fourteen are automatic. Two groups, two data sources:
+Nine of the sixteen venues work without an extension.
 
 | Venue | Source | How |
 |---|---|---|
-| Allan Small, Tyron, Roseville, Loyal Henry, Elizabeth | Ku-ring-gai Council (Bookable) | Automatic |
-| Pennant Hills, Beecroft, Cowells Lane | tennisbcs.com.au | Automatic |
-| Marsfield, GPA, Ryde, Artarmon, Vince Barclay, Midson | tennisvenues.com.au | Automatic browser-assisted capture — see below |
+| Allan Small, Tyron, Roseville, Loyal Henry, Elizabeth, Richmond Park, St Ives Village Green | Ku-ring-gai Council (Bookable) | Automatic |
+| Beecroft, Cowells Lane | tennisbcs.com.au | Automatic |
+| Marsfield, GPA, Ryde, Artarmon, Vince Barclay, Midson, Pennant Hills | tennisvenues.com.au | Automatic browser-assisted capture — see below |
 
 The Ku-ring-gai courts include unlit ones, where the council opens at sunrise
 and closes at sunset. Those sunrise/sunset times are computed per date (NOAA
 algorithm) so the app doesn't offer you slots after dark.
 
-## The six tennisvenues venues
+## Tennis Venues
 
-Marsfield, GPA, Ryde, Artarmon, Vince Barclay and Midson are on
+Marsfield, GPA, Ryde, Artarmon, Vince Barclay, Midson and Pennant Hills are on
 tennisvenues.com.au, which does not permit other sites to read its
 availability — its `robots.txt` disallows the data endpoint and an AWS WAF
 challenge enforces it. **This app does not try to get around that.**
@@ -46,7 +49,9 @@ hidden requests.
 
 ## Use it
 
-Open the published page. Nothing to install.
+Open the published page. Only the seven Tennis Venues locations require setup.
+On iPhone use Safari’s Share menu and Add to Home Screen for a shortcut.
+Keep the shortcut in Safari so the extension can run.
 
 For local use, `start.command` (macOS: double-click) serves the folder at
 <http://localhost:8777/index.html> and opens it.
@@ -92,7 +97,9 @@ Availability** is pressed, Court Search refreshes all selected Tennis Venues
 pages first and then displays the results. Court Search processes those
 venue/date pages one at a time in the same browser tab, with a short delay
 between pages. Slot length and From/To filters are applied after capture.
-Successful captures are kept if a page fails or the capture is stopped.
+**Stop capture** displays partial results. **Retry capture** visits just the
+missed venue and date and keeps the original search range. Mobile Chrome
+shows direct links to the official times for these venues.
 
 ## Fork it
 
@@ -145,12 +152,11 @@ Single HTML file, no build step, no dependencies, no framework.
 the network for Ku-ring-gai and BCS venues and starts a fresh browser capture for
 the selected Tennis Venues locations. Court availability changes minute to
 minute, so a cached answer for a fresh check would be wrong. Captured pages stay
-local only until the next check replaces them. Automatic results are cached
-only within a single run. Lookups are capped at 5 concurrent. Failures aren't
-cached, so failed venues retry on the next check. Venue, filter and captured
-availability choices persist in `localStorage`; the selected date does not.
+in the current tab’s session storage. Automatic results and council opening
+hours are reused within a single search. Up to five venue/date checks run at
+a time. Venues, favourites and filters persist in `localStorage`.
 
-The six tennisvenues venues are never fetched by the app. With no imported
+The Tennis Venues locations are never fetched by the app. With no imported
 capture their cards stay as official links; with a capture they show the saved
 visible times and direct booking links.
 

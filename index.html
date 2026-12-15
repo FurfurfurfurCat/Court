@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="apple-mobile-web-app-title" content="Court Search">
+<meta name="theme-color" content="#fff6fa">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Court Availability</title>
 
@@ -866,27 +868,97 @@ body.hide-empty .venue-empty {
   margin-top:16px !important;
 }
 
+/* Search controls and results */
+[hidden] { display:none !important }
+:root { --acc:#be185d; --acc2:#ad1457; }
+html { scroll-padding-top:112px }
+body { padding-bottom:75px }
+.search-card { margin-bottom:0 }
+.venue-top { flex-wrap:wrap; gap:8px; margin-bottom:0 !important }
+.section-label { font-size:16px; color:var(--txt); margin:0 }
+#selectionCount { color:var(--mut); font-size:13px; font-weight:600 }
+.actions,.quick { display:flex; gap:6px; flex-wrap:wrap; margin:0 }
+.actions button.secondary,.quick button {
+  width:auto; min-width:0; min-height:40px; padding:7px 12px; margin:0;
+  font-size:13px; font-weight:700; color:var(--acc2); background:white; border:1px solid var(--line)
+}
+.venues { gap:7px; margin:12px 0 18px !important }
+.venues label { padding:8px 12px; min-height:42px }
+.venues input { margin:0; flex:none; width:16px; height:16px }
+#favStatus:not(:empty) { margin-top:10px }
+.quick { border-top:1px solid var(--line); padding-top:14px }
+.quick button { flex:1 }
+.quick button[aria-pressed=true], .actions button:hover:not(:disabled) { background:#fce7f3; border-color:var(--acc) }
+.form-grid { grid-template-columns:repeat(3,minmax(0,1fr)); padding:0; margin:4px 0; gap:4px 12px; border:0 }
+@media (min-width:721px) {
+  .form-grid .field:nth-child(5) { grid-area:1 / 3 }
+}
+.search-bar { position:sticky; top:0; z-index:5; background:var(--bg2); padding:10px 0; margin-bottom:6px }
+.search-actions { margin:0; align-items:stretch }
+.search-actions button { min-height:48px; margin:0; padding:10px 12px }
+.search-actions .secondary { width:auto; min-width:30%; font-size:14px }
+#captureBatchStatus:not(:empty) { padding:6px 6px 0; line-height:1.4 }
+#backTop { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom)); right:16px; z-index:6;
+  background:var(--txt); padding:12px 16px; border-radius:24px; color:white; text-decoration:none; font-weight:700; font-size:14px }
+#out:focus { outline:none }
+#out .card { backdrop-filter:none; background:white }
+#out details { margin-top:12px; border-top:1px solid var(--line); padding-top:10px }
+#out summary { cursor:pointer; font-size:14px; font-weight:700; color:var(--acc2); padding:6px 0 }
+.result-info { margin:14px 4px; font-size:14px; line-height:1.5 }
+.summary { align-items:baseline; flex-wrap:wrap; gap:4px }
+.summary .head { font-size:18px }
+.court-day,.wx-head { flex-wrap:wrap }
+.t { min-height:40px; padding:10px 12px; font-variant-numeric:tabular-nums }
+.form-grid :focus-visible,.venues input:focus-visible { outline:2px solid var(--acc); outline-offset:2px }
+@media (max-width:720px) {
+  .form-grid,.venues { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+  .venue-top { align-items:stretch; flex-direction:column }
+  .venues label { padding:7px 8px; font-size:13px; gap:6px; line-height:1.2; overflow-wrap:anywhere }
+  .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .actions button.secondary,.quick button { padding:7px 4px }
+  .card { padding:14px }
+  .search-bar { bottom:0; padding-bottom:calc(8px + env(safe-area-inset-bottom)); border-radius:18px }
+  html { scroll-padding-bottom:100px }
+  .search-card { backdrop-filter:none }
+  .search-actions { flex-direction:row; gap:6px }
+  .search-actions button,.search-actions .secondary { width:auto; font-size:14px; padding:8px }
+  .form-grid input,.form-grid select { padding:0 8px !important; min-width:0 }
+  .form-grid select { padding-right:21px !important; background-position:right 6px center !important }
+  .form-grid .toggle { padding:0 6px; gap:6px; font-size:12px !important }
+  .wx-row { display:flex; overflow-x:auto; padding-bottom:6px }
+  .wx { flex:0 0 66px }
+  .capture-inline { gap:6px }
+}
+@media (max-width:375px) {
+  body { padding-inline:8px }
+  .search-card { padding:10px }
+  .form-grid .field:nth-child(-n+2),.form-grid .field:nth-child(n+5) { grid-column:1/-1 }
+}
 </style>
 </head>
 
 <body>
-<h1>🎾 Court Availability</h1>
-<div class="subtitle">Find and book available tennis courts in one search.</div>
+<h1 id="top">🎾 Court Availability</h1>
+<div class="subtitle">Find a tennis court in northern Sydney.</div>
 
-<div class="card">
+<div class="card search-card">
   <div class="venue-top">
-    <div>
-      <div class="section-label" id="venues-label">Venues</div>
-      <div class="section-hint">Choose one or more locations.</div>
-    </div>
+    <div class="section-label" id="venues-label">Venues <span id="selectionCount"></span></div>
     <div class="actions">
-      <button class="secondary" id="selectAll" type="button">Select All</button>
-      <button class="secondary" id="clearAll" type="button">Clear All</button>
+      <button class="secondary" id="selectAll" type="button">Select all</button>
+      <button class="secondary" id="clearAll" type="button">Clear</button>
+      <button class="secondary" id="useFav" type="button" disabled>★ Favourites</button>
+      <button class="secondary" id="saveFav" type="button">Save selection</button>
     </div>
   </div>
-
+  <div class="mut" id="favStatus" role="status"></div>
   <div class="venues" id="venues" role="group" aria-labelledby="venues-label"></div>
 
+  <div class="quick" aria-label="Quick dates" role="group">
+    <button type="button" data-quick="today">Today</button>
+    <button type="button" data-quick="tomorrow">Tomorrow</button>
+    <button type="button" data-quick="weekend">Weekend</button>
+  </div>
   <div class="form-grid">
     <div class="field">
       <label for="date">Date</label>
@@ -894,7 +966,7 @@ body.hide-empty .venue-empty {
     </div>
 
     <div class="field">
-      <label for="slot">Slot Size</label>
+      <label for="slot">Duration</label>
       <select id="slot">
         <option value="30">30 Minutes</option>
         <option value="60" selected>1 Hour</option>
@@ -904,7 +976,7 @@ body.hide-empty .venue-empty {
     </div>
 
     <div class="field">
-      <label for="after">From Optional</label>
+      <label for="after">From</label>
       <select id="after">
         <option value="">Any Time</option>
         <option value="06:00">6:00 AM</option>
@@ -945,7 +1017,7 @@ body.hide-empty .venue-empty {
     </div>
 
     <div class="field">
-      <label for="before">To Optional</label>
+      <label for="before">To</label>
       <select id="before">
         <option value="">Any Time</option>
         <option value="06:00">6:00 AM</option>
@@ -989,11 +1061,11 @@ body.hide-empty .venue-empty {
       <label for="days">Days</label>
       <select id="days">
         <option value="1" selected>Just this day</option>
-        <option value="2">Next 2 days</option>
-        <option value="3">Next 3 days</option>
-        <option value="5">Next 5 days</option>
-        <option value="7">Next 7 days</option>
-        <option value="14">Next 2 weeks</option>
+        <option value="2">2 days</option>
+        <option value="3">3 days</option>
+        <option value="5">5 days</option>
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
       </select>
     </div>
 
@@ -1006,20 +1078,23 @@ body.hide-empty .venue-empty {
     </div>
   </div>
 
+  <div class="capture-inline" hidden>
+    <span id="captureHint"></span>
+    <a href="#captureTools" onclick="document.getElementById('captureTools').open=true">Setup ↓</a>
+  </div>
+</div>
+<div class="search-bar">
   <div class="search-actions">
     <button id="go" type="button">Check Availability</button>
+    <button class="secondary" id="filter" type="button" disabled>Filter Results</button>
     <button class="secondary" id="stopCaptureBatch" type="button" hidden>Stop capture</button>
   </div>
-  <div class="capture-inline">
-    <span>Automatic capture works in Safari, or Chrome on a computer.</span>
-    <a href="#captureTools" onclick="document.getElementById('captureTools').open=true">One-time setup ↓</a>
-  </div>
-  <div class="capture-batch-status mut" id="captureBatchStatus" role="status" aria-live="polite"></div>
+  <div class="mut" id="captureBatchStatus" role="status" aria-live="polite"></div>
 </div>
 
-<details class="card capture-panel" id="captureTools">
+<details class="card capture-panel" id="captureTools" hidden>
   <summary>One-time browser setup for Tennis Venues</summary>
-  <div class="mut">This is only needed for the six Tennis Venues locations. Court Capture reads the times displayed after you sign in; it does not copy your password or cookies.</div>
+  <div class="mut">Only the seven Tennis Venues locations need Court Capture. It reads the times displayed after you sign in and does not copy passwords or cookies.</div>
 
   <div class="capture-device-title">iPhone or iPad</div>
   <div class="mut">Chrome on a phone cannot use extensions. Open Court Search in <b>Safari</b> for automatic capture.</div>
@@ -1039,10 +1114,11 @@ body.hide-empty .venue-empty {
     <li>Allow Tampermonkey on <b>tennisvenues.com.au</b>, then sign in there once.</li>
     <li>Return here in Chrome and press <b>Check Availability</b>. The official pages will return automatically.</li>
   </ol>
-  <div class="mut">Keep the browser open while Court Search moves through the selected venue and date pages.</div>
+  <div class="mut">Keep this tab open during capture. On iPhone, bookmark Court Search with Safari → Share → Add to Home Screen. If offered, turn off “Open as Web App” so the bookmark opens in Safari with Userscripts enabled.</div>
 </details>
 
-<div id="out"></div>
+<div id="out" tabindex="-1"></div>
+<a href="#top" id="backTop" aria-label="Back to top" hidden>↑ Top</a>
 <div id="searchStatus" class="sr-only" role="status" aria-live="polite"></div>
 
 <script>
@@ -1050,10 +1126,10 @@ body.hide-empty .venue-empty {
 // Point this at your deployed Cloudflare Worker (see court-proxy-worker.js).
 // Replace the workers.dev host below with your own worker URL, keeping "/?url=" at the end.
 // You can temporarily fall back to "https://corsproxy.io/?url=" but POST-based
-// venues (Pennant Hills / Beecroft / Cowells Lane) will not work through it.
+// venues (Beecroft / Cowells Lane) will not work through it.
 const PROXY = "https://court-proxy.t5nd2ckjrm.workers.dev/?url=";
 
-// SportLogic host behind the six tennisvenues venues. Never fetched by this
+// SportLogic host behind the Tennis Venues locations. Never fetched by this
 // page: it disallows automated reads, so those venues link out instead.
 const SL_HOST = "https://www.tennisvenues.com.au";
 
@@ -1063,7 +1139,8 @@ const VENUES = {
   "Ryde":"ryde-tennis-centre",
   "Artarmon":"artarmon-tennis",
   "Vince Barclay":"vince-barclay-coaching-academy",
-  "Midson":"etdta-midson-rd-epping"
+  "Midson":"etdta-midson-rd-epping",
+  "Pennant Hills":"pennant-hills-tc"
 };
 
 const KRG = {
@@ -1071,11 +1148,12 @@ const KRG = {
   "Tyron":8,
   "Roseville":44,
   "Loyal Henry":53,
-  "Elizabeth":49
+  "Elizabeth":49,
+  "Richmond Park":40,
+  "St Ives Village Green":50
 };
 
 const BCS = {
-  "Pennant Hills":["https://etdta.tennisbcs.com.au", null],
   "Beecroft":["https://bltc.tennisbcs.com.au", null],
   "Cowells Lane":["https://etc.tennisbcs.com.au", null]
 };
@@ -1087,6 +1165,8 @@ const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS)];
 // The Google Maps link is generated automatically from the address
 // (or the venue name if the address is left blank).
 const DETAILS = {
+  "Richmond Park": { address:"Richmond Park, Rosedale Road, Gordon NSW 2072", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr", rateNote:"Two acrylic hard courts · 7am to sunset daily.", booking:"https://krg.bookable.net.au/venues/40/richmond-park-tennis-courts" },
+  "St Ives Village Green": { address:"St Ives Village Green, Memorial Avenue, St Ives NSW 2075", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr · floodlights +$8.30/hr", rateNote:"Four acrylic hard courts · 7am to 10pm daily.", booking:"https://krg.bookable.net.au/venues/50/st-ives-village-green-tennis-courts" },
   "Marsfield":     { address:"87 Abuklea Rd, Marsfield NSW 2122", phone:"0408401462", email:"info@tennisnation.com.au", map:"https://www.google.com/maps/search/?api=1&query=Tennis+Nation+by+Rod+Fahey+Marsfield,+87+Abuklea+Rd,+Marsfield+NSW+2122", rate:"$25/hr off-peak · $30/hr peak", rateNote:"Off-peak: weekdays before 4pm.", rateUrl:"https://tennisnation.com.au/court-hire/" },
   "GPA":           { address:"626/656 Mowbray Rd W, Lane Cove North NSW 2066", phone:"0412387276", email:"gian@gpatennis.com.au", map:"https://www.google.com/maps/search/?api=1&query=GPA+Tennis,+626/656+Mowbray+Rd+W,+Lane+Cove+North+NSW+2066", rate:"$27/hr off-peak · $30/hr peak", rateNote:"Off-peak: Mon–Fri 7am–5pm. Peak: Mon–Fri 5pm–10pm and weekends all day.", rateUrl:"https://www.gpatennis.com.au/locations" },
   "Ryde":          { address:"Weaver St, Ryde NSW 2112", phone:"0291337915", email:"ryde@voyagertennis.com", map:"https://www.google.com/maps/search/?api=1&query=Voyager+Tennis+-+Ryde,+Weaver+St,+Ryde+NSW+2112", rate:"$29/hr off-peak · $35/hr peak", rateNote:"Off-peak: Mon–Fri 6am–3pm. Peak: Mon–Fri 3pm–10pm and weekends all day.", rateUrl:"https://www.voyagertennis.com/book-a-court/" },
@@ -1153,7 +1233,7 @@ function bookUrl(v, iso = "") {
       : base;
   }
   if (v in BCS) return BCS[v][0] + BCS_PATH;
-  return `https://krg.bookable.net.au/venues/${KRG[v]}/`;
+  return DETAILS[v]?.booking || `https://krg.bookable.net.au/venues/${KRG[v]}/`;
 }
 
 function prox(u) {
@@ -1354,7 +1434,7 @@ function autoCaptureUrl(v, iso, token = CAPTURE_SESSION_TOKEN) {
 
 function loadCapturedData() {
   try {
-    const value = JSON.parse(localStorage.getItem(CAPTURES_KEY) || "{}");
+    const value = JSON.parse(sessionStorage.getItem(CAPTURES_KEY) || "{}");
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   } catch (e) {
     return {};
@@ -1454,7 +1534,7 @@ function normaliseCapture(raw) {
 }
 
 function capturedVenueResult(v, ymd, slot) {
-  const capture = loadCapturedData()[captureStoreKey(VENUES[v], ymd)];
+  const capture = captures[captureStoreKey(VENUES[v], ymd)];
   if (!capture) return null;
 
   const slots = {};
@@ -1478,13 +1558,20 @@ function captureTimeLabel(value) {
   return Number.isNaN(date.getTime()) ? "recently" : date.toLocaleString();
 }
 
-async function krg(key, ymd, slot) {
+async function krg(key, ymd, slot, hours) {
   const vid = KRG[key];
   const iso = `${ymd.slice(0,4)}-${ymd.slice(4,6)}-${ymd.slice(6,8)}`;
   // The KRG API numbers days 0=Sunday..6=Saturday, same as JS getDay().
   const dow = new Date(iso + "T00:00:00").getDay();
 
-  const oh = await getJSON(`https://krg.bookable.net.au/api/v2/venues/${vid}/getbaseopeninghourslist`);
+  if (!hours.has(vid)) {
+    hours.set(vid, getJSON(`https://krg.bookable.net.au/api/v2/venues/${vid}/getbaseopeninghourslist`)
+      .catch(error => { hours.delete(vid); throw error; }));
+  }
+  const oh = await hours.get(vid);
+  if (!Array.isArray(oh) || !oh.some(it => it.BookableID?.startsWith("SC-"))) {
+    throw new Error("Court opening hours unavailable");
+  }
   const courts = [];
 
   for (const it of oh) {
@@ -1515,6 +1602,7 @@ async function krg(key, ymd, slot) {
     `https://krg.bookable.net.au/api/v2/bookingbookablesinperiodandbookableids?bookableIdsStr=${ids.join(",")}&fromDate=${iso}T00:00:00&toDate=${iso}T23:59:59&hideCancelledBooking=true&selectedDatesStr=&hideClosure=true&hideWorkBooking=true`
   );
 
+  if (!Array.isArray(bk)) throw new Error("Could not read the booking calendar");
   const booked = {};
 
   for (const x of bk) {
@@ -1610,6 +1698,7 @@ function bcsParsePage(doc, into, urls, dir) {
     }
   }
 
+  if (!names.length) throw new Error("Could not read the court timetable");
   const reA = /_Court(\d+)hyper["'][^>]*?href=["'](Bookmake\.aspx\?TimeID=([^&"']+)&amp;[^"']*?CustID=Available[^"']*)["']/g;
 
   while ((m = reA.exec(doc))) {
@@ -1675,16 +1764,14 @@ async function bcs(key, ymd, slot) {
   return { slots, urls: mergedUrls };
 }
 
-async function checkVenue(v, ymd, slot) {
+// Fetch half-hour starts once so duration and time filters stay local.
+async function checkVenue(v, ymd, hours) {
   let res;
-  // Tennis Venues is never fetched here. If the user imported a capture from
-  // its visible official page, use it; otherwise show the manual capture flow.
   if (v in VENUES) {
-    res = capturedVenueResult(v, ymd, slot);
-    if (!res) throw new BlockedError("No imported capture for this date");
-  }
-  else if (v in BCS) res = await bcs(v, ymd, slot);
-  else res = await krg(v, ymd, slot);
+    res = capturedVenueResult(v, ymd, 30);
+    if (!res) throw new BlockedError("No capture for this date");
+  } else if (v in BCS) res = await bcs(v, ymd, 30);
+  else res = await krg(v, ymd, 30, hours);
 
   const { slots, urls, capturedAt = null } = res;
   const hide = HIDE_COURTS[v];
@@ -1722,37 +1809,6 @@ function runLimited(fn) {
     if (activeRequests < MAX_CONCURRENT) start();
     else waiting.push(start);
   });
-}
-
-// --- Result cache ---------------------------------------------------------
-// Scoped to a single "Check Availability" run, NOT the session: pressing the
-// button always goes back to the network, because court availability changes
-// minute to minute and showing a cached answer for a fresh check is wrong.
-// Within one run the cache still does real work — a 14-day range asks for the
-// same (venue, day, slot-size) more than once and only fetches it once.
-// Failures are never cached, so failed venues get retried on the next run.
-const venueCache = new Map();
-
-// Venues that answered with a bot challenge, remembered for the current run
-// only: a 14-day range would otherwise fire 14 pointless requests at a site
-// that already said no. Cleared on each new check, so refreshing your
-// tennisvenues session and clicking again retries properly.
-const blockedVenues = new Map(); // venue -> the BlockedError it produced
-
-function cachedCheckVenue(v, ymd, slot) {
-  if (blockedVenues.has(v)) return Promise.reject(blockedVenues.get(v));
-
-  const key = `${v}|${ymd}|${slot}`;
-  if (venueCache.has(key)) return venueCache.get(key);
-
-  const p = runLimited(() => checkVenue(v, ymd, slot)).catch(err => {
-    venueCache.delete(key);
-    if (err && err.blocked) blockedVenues.set(v, err);
-    throw err;
-  });
-
-  venueCache.set(key, p);
-  return p;
 }
 
 // --- Weather --------------------------------------------------------------
@@ -1925,7 +1981,8 @@ function courtHtml(v, c, times, urls) {
 function blockedNoteHtml(v, iso = "") {
   const dateText = iso ? ` for ${dayLabel(iso)}` : "";
   return `<div class="note"><span class="mi">🔒</span><div>The official times for ${esc(v)} could not be captured.
-    <a class="manual-link auto-capture-link" href="${esc(autoCaptureUrl(v, iso))}">Try this date again${esc(dateText)} ↗</a>
+    <a class="manual-link" target="_blank" rel="noopener" href="${esc(bookUrl(v, iso))}">Open official times${esc(dateText)} ↗</a>
+    ${mobileChrome || location.protocol === "file:" ? "" : `<a class="manual-link auto-capture-link" data-venue="${esc(v)}" data-iso="${esc(iso)}" href="${esc(autoCaptureUrl(v, iso))}">Retry capture</a>`}
     <a href="#captureTools" onclick="document.getElementById('captureTools').open=true">Browser setup ↓</a>
     </div></div>`;
 }
@@ -1945,38 +2002,16 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
     if (e.a) for (const c in e.a) total += e.a[c].length;
   }
 
-  const win = (after || before) ? ` [${after || ".."}-${before || ".."}]` : "";
-
-  // A venue that blocks automated checks has unknown availability, not zero —
-  // so it must not be marked empty, or "Hide venues with no slots" would imply
-  // we looked and found nothing.
-  const blocked = entries.length > 0 && entries.every(e => e.blocked);
-
-  // Mark venues with no slots so the "Hide empty venues" toggle can drop them.
-  // Only once loading is done, so cards don't flicker away mid-check — and
-  // never for a venue we failed to read, since "we don't know" must not be
-  // presented as "we looked and there was nothing".
   const anyError = entries.some(e => e.error);
-  const emptyClass = (!loading && total === 0 && !blocked && !anyError) ? " venue-empty" : "";
-
-  const count = blocked
-    ? `<div class="mut">Check manually</div>`
-    : `<div class="${total ? "ok" : "mut"}">${total} Slot${total === 1 ? "" : "s"}</div>`;
-
-  let h = `<div class="card${emptyClass}">`;
-  h += `<div class="summary"><div class="head">${esc(v)}${esc(blocked ? "" : win)}</div>${count}</div>`;
-  h += venueMetaHtml(v);
-
+  const emptyClass = !loading && !total && !anyError ? " venue-empty" : "";
+  const count = total ? `${total} slot${total === 1 ? "" : "s"}` :
+    loading ? "Checking…" : anyError ? "Couldn’t check all times" : "0 slots";
+  let h = `<div class="card${emptyClass}"><div class="summary">
+    <div class="head">${esc(v)}</div><div class="${total ? "ok" : "mut"}">${count}</div></div>`;
   const capturedTimes = entries.filter(e => e.capturedAt).map(e => e.capturedAt).sort();
   const captured = capturedTimes[capturedTimes.length - 1];
   if (captured) {
     h += `<div class="capture-source">Official page · updated ${esc(captureTimeLabel(captured))}.</div>`;
-  }
-
-  if (blocked) {
-    h += blockedNoteHtml(v, entries[0]?.iso || "");
-    h += "</div>";
-    return h;
   }
 
   let rendered = false;
@@ -1984,9 +2019,10 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
   for (const e of entries) {
     if (e.error) {
       if (multiDay) h += `<div class="court-day">${esc(dayLabel(e.iso))}</div>`;
-      h += e.blocked
+      h += e.blocked && v in VENUES
         ? blockedNoteHtml(v, e.iso)
-        : `<div class="mut err">Load failed. ${esc(e.error)}.</div>`;
+        : `<div class="mut err">Couldn’t check this date. ${esc(e.error)}.
+             <a class="book" href="${esc(bookUrl(v,e.iso))}" target="_blank" rel="noopener">Open booking page ↗</a></div>`;
       rendered = true;
       continue;
     }
@@ -2010,14 +2046,16 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
     rendered = true;
   }
 
-  if (!rendered && multiDay) {
+  if (!rendered && multiDay && !loading) {
     h += '<div class="mut">No open slots found on any of the selected days.</div>';
   }
 
-  h += "</div>";
+  h += `<details data-venue="${esc(v)}"><summary>Rates &amp; contact · ${esc(DETAILS[v]?.rate || "Details")}</summary>${venueMetaHtml(v)}</details></div>`;
   return h;
 }
 
+let captures = loadCapturedData();
+let currentRun = null;
 const vbox = document.getElementById("venues");
 
 ALL.forEach(v => {
@@ -2033,11 +2071,13 @@ document.getElementById("date").min = localDateISO();
 // Persist the venue selection and filters (not the date) so a return visit
 // starts where you left off.
 const PREFS_KEY = "courtPrefs.v1";
+let favourites = [];
 const PREF_FIELDS = ["slot", "days", "after", "before"];
 
 function savePrefs() {
   const prefs = {
     venues: [...document.querySelectorAll(".venues input:checked")].map(c => c.value),
+    favourites,
     hideEmpty: document.getElementById("hideEmpty").checked,
     wxDays
   };
@@ -2059,6 +2099,7 @@ function loadPrefs() {
   }
   if (!prefs) return;
 
+  if (Array.isArray(prefs.favourites)) favourites = ALL.filter(v => prefs.favourites.includes(v));
   if (Array.isArray(prefs.venues)) {
     const chosen = new Set(prefs.venues);
     document.querySelectorAll(".venues input").forEach(c => { c.checked = chosen.has(c.value); });
@@ -2078,63 +2119,110 @@ function loadPrefs() {
   if (WX_DAY_OPTIONS.includes(prefs.wxDays)) wxDays = prefs.wxDays;
 }
 
-// Keep the pre-search state compact; full venue details belong in results.
-function updatePreview() {
-  const out = document.getElementById("out");
-  const venues = [...document.querySelectorAll(".venues input:checked")].map(c => c.value);
-  out.innerHTML = venues.length
-    ? `<div class="card empty-state"><b>${venues.length} venue${venues.length === 1 ? "" : "s"} selected.</b><br>Choose your filters, then check availability.</div>`
-    : `<div class="card empty-state">Select at least one venue to begin.</div>`;
+const el = id => document.getElementById(id);
+const statusLine = el("captureBatchStatus");
+const mobileChrome = /CriOS|Android.*Chrome\//.test(navigator.userAgent);
+function quickDates() {
+  const today = localDateISO();
+  const dow = new Date(today + "T12:00:00").getDay();
+  return {
+    today:[today,1], tomorrow:[addDaysISO(today,1),1],
+    weekend:[addDaysISO(today, dow === 0 ? 0 : 6 - dow), dow === 0 ? 1 : 2]
+  };
 }
-
-vbox.addEventListener("change", () => { savePrefs(); updatePreview(); });
-
-// Persist the dropdown filters as soon as they change.
-PREF_FIELDS.forEach(id => document.getElementById(id).addEventListener("change", savePrefs));
-
-// "Hide empty venues" toggles live via a body class — no refetch needed.
-document.getElementById("hideEmpty").addEventListener("change", e => {
-  document.body.classList.toggle("hide-empty", e.target.checked);
-  savePrefs();
-});
-
-document.getElementById("selectAll").onclick = () => {
-  document.querySelectorAll(".venues input").forEach(c => c.checked = true);
+function updatePreview() {
+  const venues = selectedResultVenues();
+  const pages = selectedCaptureVenues().length * selectedCaptureDays();
+  el("selectionCount").textContent = `· ${venues.length} of ${ALL.length}`;
+  el("useFav").disabled = !favourites.length;
+  el("saveFav").disabled = !venues.length;
+  el("captureHint").textContent = pages
+    ? mobileChrome ? "For automatic Tennis Venues capture, use Safari on iPhone or desktop Chrome. Other courts work here."
+      : `${pages} official page${pages === 1 ? "" : "s"} to capture. Use Safari or desktop Chrome with Court Capture.`
+    : "These courts need no extension.";
+  el("captureHint").parentElement.hidden = !pages;
+  el("captureTools").hidden = !pages;
+  for (const button of document.querySelectorAll("[data-quick]")) {
+    const [iso,days] = quickDates()[button.dataset.quick];
+    button.setAttribute("aria-pressed", String(iso === el("date").value && days === selectedCaptureDays()));
+  }
+  if (!currentRun) el("out").innerHTML = "";
+}
+function selectionChanged() {
+  if (currentRun) currentRun.cancelled = true;
+  currentRun = null;
+  el("filter").disabled = true;
+  setBusy(false);
+  statusLine.textContent = "";
+  statusLine.classList.remove("err");
+  el("favStatus").textContent = "";
+  if (loadCaptureBatch()) sessionStorage.removeItem(CAPTURE_BATCH_KEY);
+  el("stopCaptureBatch").hidden = true;
+  el("filter").hidden = false;
   savePrefs();
   updatePreview();
-};
-
-document.getElementById("clearAll").onclick = () => {
-  document.querySelectorAll(".venues input").forEach(c => c.checked = false);
+}
+function chooseVenues(names) {
+  vbox.querySelectorAll("input").forEach(input => input.checked = names.includes(input.value));
+  selectionChanged();
+}
+vbox.addEventListener("change", selectionChanged);
+el("selectAll").onclick = () => chooseVenues(ALL);
+el("clearAll").onclick = () => chooseVenues([]);
+el("saveFav").onclick = () => {
+  favourites = selectedResultVenues();
   savePrefs();
   updatePreview();
+  el("favStatus").textContent = "★ Saved this selection. Tap Favourites to recall it.";
 };
-
-// Restore saved choices on load, then reflect them in the preview.
+el("useFav").onclick = () => chooseVenues(favourites);
+for (const button of document.querySelectorAll("[data-quick]")) {
+  button.onclick = () => {
+    const [date,days] = quickDates()[button.dataset.quick];
+    el("date").value = date;
+    el("days").value = String(days);
+    selectionChanged();
+  };
+}
+for (const id of ["days","date"]) el(id).onchange = selectionChanged;
+for (const id of ["slot","after","before","hideEmpty"]) {
+  el(id).onchange = () => {
+    document.body.classList.toggle("hide-empty", el("hideEmpty").checked);
+    if (statusLine.classList.contains("err") && !filterError()) {
+      statusLine.classList.remove("err");
+      statusLine.textContent = "";
+    }
+    savePrefs();
+    if (currentRun) paintResults(currentRun);
+  };
+}
+el("filter").onclick = () => {
+  if (currentRun) {
+    paintResults(currentRun);
+    el("out").focus();
+  }
+};
+window.addEventListener("scroll", () => el("backTop").hidden = window.scrollY < 500, {passive:true});
 loadPrefs();
 updatePreview();
 
 function saveCapture(capture) {
-  const stored = loadCapturedData();
+  const stored = captures;
   stored[captureStoreKey(capture.slug, capture.ymd)] = capture;
-  localStorage.setItem(CAPTURES_KEY, JSON.stringify(stored));
+  sessionStorage.setItem(CAPTURES_KEY, JSON.stringify(stored));
 
-  venueCache.clear();
-  blockedVenues.clear();
-  document.getElementById("date").value = capture.iso;
-  const checkbox = [...document.querySelectorAll(".venues input")].find(input => input.value === capture.venue);
-  if (checkbox) checkbox.checked = true;
-  savePrefs();
-  updatePreview();
+  if (!loadCaptureBatch()) {
+    el("date").value = capture.iso;
+    const checkbox = [...vbox.querySelectorAll("input")].find(input => input.value === capture.venue);
+    if (checkbox) checkbox.checked = true;
+    savePrefs();
+  }
 }
 
 const stopCaptureBatchButton = document.getElementById("stopCaptureBatch");
 const captureBatchStatus = document.getElementById("captureBatchStatus");
-let skipAutomaticCaptureOnce = false;
-
 function runAvailabilityWithoutRecapture() {
-  skipAutomaticCaptureOnce = true;
-  setTimeout(() => document.getElementById("go").click(), 0);
+  setTimeout(() => runSearch(true), 0);
 }
 
 function selectedResultVenues() {
@@ -2152,7 +2240,11 @@ function selectedCaptureDays() {
 
 function loadCaptureBatch() {
   try {
-    const batch = JSON.parse(localStorage.getItem(CAPTURE_BATCH_KEY) || "null");
+    const batch = JSON.parse(sessionStorage.getItem(CAPTURE_BATCH_KEY) || "null");
+    if (batch && (batch.startIso < localDateISO() || Date.now() - Date.parse(batch.startedAt) > 3600000)) {
+      sessionStorage.removeItem(CAPTURE_BATCH_KEY);
+      return null;
+    }
     return batch && batch.version === 1 && Array.isArray(batch.queue) ? batch : null;
   } catch (e) {
     return null;
@@ -2160,7 +2252,7 @@ function loadCaptureBatch() {
 }
 
 function storeCaptureBatch(batch) {
-  localStorage.setItem(CAPTURE_BATCH_KEY, JSON.stringify(batch));
+  sessionStorage.setItem(CAPTURE_BATCH_KEY, JSON.stringify(batch));
 }
 
 function restoreBatchFilters(batch) {
@@ -2184,7 +2276,10 @@ function renderCaptureBatchStatus(batch = loadCaptureBatch()) {
 
   const item = batch.queue[batch.index];
   stopCaptureBatchButton.hidden = false;
-  captureBatchStatus.textContent = `Capture paused at ${batch.index} of ${batch.queue.length}. Press Check Availability to continue with ${item.venue} on ${dayLabel(item.iso)}.`;
+  el("filter").hidden = true;
+  el("go").disabled = false;
+  el("go").textContent = "Resume capture";
+  captureBatchStatus.textContent = `Paused at ${batch.index} of ${batch.queue.length}. Resume to check ${item.venue} on ${dayLabel(item.iso)}.`;
 }
 
 function launchCaptureBatch(batch, delay = 300) {
@@ -2194,26 +2289,29 @@ function launchCaptureBatch(batch, delay = 300) {
   renderCaptureBatchStatus(batch);
 
   const item = batch.queue[batch.index];
+  el("go").disabled = true;
+  el("go").textContent = "Capturing…";
   captureBatchStatus.textContent = `Opening ${item.venue} for ${dayLabel(item.iso)} · ${batch.index + 1} of ${batch.queue.length}…`;
+  el("go").closest(".search-bar").scrollIntoView({block:"nearest"});
 
   setTimeout(() => {
     const current = loadCaptureBatch();
     if (!current || current.status !== "running" || current.token !== batch.token || current.index !== batch.index) return;
-    location.assign(autoCaptureUrl(item.venue, item.iso, batch.token));
+    const url = autoCaptureUrl(item.venue, item.iso, batch.token);
+    if (batch.index === 0) location.assign(url);
+    else location.replace(url);
   }, delay);
 }
 
 function finishCaptureBatch(batch) {
-  localStorage.removeItem(CAPTURE_BATCH_KEY);
+  sessionStorage.removeItem(CAPTURE_BATCH_KEY);
   restoreBatchFilters(batch);
   stopCaptureBatchButton.hidden = true;
-
+  el("filter").hidden = false;
   const failed = batch.errors.length;
-  const days = batch.days || new Set(batch.queue.map(item => item.iso)).size || 1;
-  const capturedVenues = batch.captureVenues || [...new Set(batch.queue.map(item => item.venue))];
   captureBatchStatus.textContent = failed
-    ? `Finished ${batch.queue.length} pages: ${batch.successes} captured and ${failed} could not be read. Results are shown below.`
-    : `Finished all ${batch.queue.length} pages for ${capturedVenues.length} Tennis Venues location${capturedVenues.length === 1 ? "" : "s"} across ${days} day${days === 1 ? "" : "s"}.`;
+    ? `Captured ${batch.successes} of ${batch.queue.length} pages. Retry missed dates below.`
+    : `Captured ${batch.successes} of ${batch.queue.length} pages. Change time or duration to filter instantly.`;
   runAvailabilityWithoutRecapture();
 }
 
@@ -2231,9 +2329,7 @@ function continueCaptureBatch(batch, errorMessage = "") {
     return;
   }
 
-  storeCaptureBatch(batch);
-  renderCaptureBatchStatus(batch);
-  launchCaptureBatch(batch, 1800);
+  launchCaptureBatch(batch, 1000);
 }
 
 function clearCaptureReturnHash() {
@@ -2259,8 +2355,7 @@ function handleCaptureReturn() {
   }
 
   const batch = loadCaptureBatch();
-  const validToken = envelope?.token === CAPTURE_SESSION_TOKEN ||
-    (batch && envelope?.token === batch.token);
+  const validToken = envelope?.token === (batch?.token || CAPTURE_SESSION_TOKEN);
   if (!validToken) {
     captureBatchStatus.textContent = "The capture helper returned an expired capture. Please start the capture again.";
     captureBatchStatus.classList.add("err");
@@ -2310,9 +2405,11 @@ function handleCaptureReturn() {
   return true;
 }
 
-function startCaptureBatchFromFilters() {
+function startCaptureBatchFromFilters(retry) {
   const existing = loadCaptureBatch();
-  if (existing && existing.status === "running" && existing.index < existing.queue.length) {
+  if (!retry && existing && existing.status === "running" && existing.index < existing.queue.length &&
+      existing.startIso === el("date").value && existing.days === selectedCaptureDays() &&
+      JSON.stringify(existing.resultVenues) === JSON.stringify(selectedResultVenues())) {
     launchCaptureBatch(existing);
     return true;
   }
@@ -2341,14 +2438,16 @@ function startCaptureBatchFromFilters() {
   for (let day = 0; day < days; day++) {
     const iso = addDaysISO(startIso, day);
     for (const venue of captureVenues) {
+      if (retry && (retry.venue !== venue || retry.iso !== iso)) continue;
       const slug = VENUES[venue];
       queue.push({ venue, slug, iso, ymd: iso.replace(/-/g, "") });
     }
   }
 
-  const stored = loadCapturedData();
-  for (const item of queue) delete stored[captureStoreKey(item.slug, item.ymd)];
-  localStorage.setItem(CAPTURES_KEY, JSON.stringify(stored));
+  if (!queue.length) return false;
+  if (!retry) captures = {};
+  for (const item of queue) delete captures[captureStoreKey(item.slug, item.ymd)];
+  sessionStorage.setItem(CAPTURES_KEY, JSON.stringify(captures));
 
   const batch = {
     version: 1,
@@ -2374,11 +2473,14 @@ function startCaptureBatchFromFilters() {
 
 stopCaptureBatchButton.onclick = () => {
   const batch = loadCaptureBatch();
-  localStorage.removeItem(CAPTURE_BATCH_KEY);
+  sessionStorage.removeItem(CAPTURE_BATCH_KEY);
   stopCaptureBatchButton.hidden = true;
-  captureBatchStatus.textContent = batch
-    ? `Capture stopped after ${batch.index} of ${batch.queue.length} pages. Times already captured were kept.`
-    : "Capture stopped.";
+  el("filter").hidden = false;
+  if (batch) {
+    restoreBatchFilters(batch);
+    captureBatchStatus.textContent = `Stopped after ${batch.index} of ${batch.queue.length} pages. Showing partial results.`;
+    runAvailabilityWithoutRecapture();
+  }
 };
 
 window.addEventListener("message", event => {
@@ -2397,184 +2499,172 @@ window.addEventListener("message", event => {
   }
 });
 
-renderCaptureBatchStatus();
-handleCaptureReturn();
-
-
-// Fetch every venue for one day and return { ok, fail } plus the day's total slot count.
-async function checkAllVenues(venues, ymd, slot, after, before) {
-  const results = await Promise.allSettled(
-    venues.map(async v => {
-      const { slots, urls, capturedAt } = await cachedCheckVenue(v, ymd, slot);
-      let a = slots;
-
-      if (after || before) {
-        const f = {};
-        for (const c in a) {
-          f[c] = a[c].filter(t => withinWindow(t, slot, after, before));
-        }
-        a = f;
-      }
-
-      return { v, a, urls, capturedAt };
-    })
-  );
-
-  const ok = [];
-  const fail = [];
-
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i];
-
-    if (r.status === "fulfilled") {
-      ok.push(r.value);
-    } else {
-      fail.push({
-        v: venues[i],
-        error: r.reason && r.reason.message ? r.reason.message : "Load failed",
-        blocked: !!(r.reason && r.reason.blocked)
-      });
-    }
-  }
-
-  ok.sort((x, y) => earliestTime(x.a) - earliestTime(y.a) || x.v.localeCompare(y.v));
-
-  const total = ok.reduce((sum, item) =>
-    sum + Object.values(item.a).reduce((s, arr) => s + arr.length, 0), 0);
-
-  return { ok, fail, total };
+function setBusy(busy) {
+  el("go").disabled = busy;
+  el("go").textContent = busy ? "Checking…" : "Check Availability";
+  el("go").setAttribute("aria-busy", String(busy));
 }
-
-document.getElementById("go").onclick = async () => {
-  const out = document.getElementById("out");
-  const button = document.getElementById("go");
-  const searchStatus = document.getElementById("searchStatus");
-
-  const venues = [...document.querySelectorAll(".venues input:checked")].map(c => c.value);
-  const slot = +document.getElementById("slot").value;
-  const days = +document.getElementById("days").value || 1;
-  const after = document.getElementById("after").value;
-  const before = document.getElementById("before").value;
-
-  if (!venues.length) {
-    out.innerHTML = '<div class="card err">Please select at least one venue.</div>';
-    searchStatus.textContent = "Please select at least one venue.";
+function filterError() {
+  const after = el("after").value, before = el("before").value;
+  return after && before && hm(before) - hm(after) < Number(el("slot").value)
+    ? "Choose a time window long enough for your duration." : "";
+}
+function showError(message) {
+  statusLine.classList.add("err");
+  statusLine.textContent = message;
+  setBusy(false);
+}
+function paintResults(run) {
+  if (run !== currentRun || run.cancelled) return;
+  const error = filterError();
+  const out = el("out");
+  if (error) {
+    out.innerHTML = `<div class="card err">${esc(error)}</div>`;
     return;
   }
-
-  if (after && before && hm(after) >= hm(before)) {
-    out.innerHTML = '<div class="card err">Please make sure the "From Optional" time is earlier than the "To Optional" time.</div>';
-    searchStatus.textContent = 'Please make sure the "From Optional" time is earlier than the "To Optional" time.';
-    return;
-  }
-
-  const chosen = document.getElementById("date").value;
-  if (!chosen) {
-    out.innerHTML = '<div class="card err">Please choose a date.</div>';
-    searchStatus.textContent = "Please choose a date.";
-    return;
-  }
-  if (chosen < localDateISO()) {
-    out.innerHTML = '<div class="card err">Please choose today or a future date.</div>';
-    searchStatus.textContent = "Please choose today or a future date.";
-    return;
-  }
-
-  if (skipAutomaticCaptureOnce) {
-    skipAutomaticCaptureOnce = false;
-  } else if (selectedCaptureVenues().length) {
-    captureBatchStatus.textContent = "Refreshing the selected Tennis Venues before checking availability…";
-    startCaptureBatchFromFilters();
-    return;
-  }
-
-  // Build the list of days to check, starting from the chosen date.
-  const dates = [];
-  for (let i = 0; i < days; i++) dates.push(addDaysISO(chosen, i));
-
-  // The weather strip shows an outlook from the chosen date, independent of
-  // how many days of availability are being checked (toggle: 7 / 12 / 16).
-  wxStart = chosen;
-
-  // Every check starts from scratch: drop last run's results so the numbers
-  // you see are fetched now, not reused from an earlier click.
-  venueCache.clear();
-  blockedVenues.clear();
-
-  button.disabled = true;
-  button.textContent = "Checking...";
-  button.setAttribute("aria-busy", "true");
-  searchStatus.textContent = `Checking ${venues.length} venue${venues.length === 1 ? "" : "s"}.`;
-
-  const multiDay = days > 1;
-  const dayWord = multiDay ? ` across ${days} days` : "";
-
-  // Collect each venue's per-day results so a venue's contact details render
-  // once, with availability listed day-by-day underneath — no duplication.
-  const venueDays = {};
-  for (const v of venues) venueDays[v] = [];
-
-  let daysDone = 0;
-
-  function repaint() {
-    const stillLoading = daysDone < dates.length;
-
-    const ordered = [...venues].sort((x, y) =>
-      venueEarliest(venueDays[x]) - venueEarliest(venueDays[y]) || x.localeCompare(y));
-
-    const cards = ordered
-      .filter(v => venueDays[v].length)
-      .map(v => renderVenueMultiDay(v, venueDays[v], after, before, multiDay, stillLoading))
-      .join("");
-
-    const progress = multiDay ? ` — ${daysDone}/${dates.length} days` : "";
-    const spinner = stillLoading
-      ? `<div class="card status"><div class="spinner"></div><div class="mut">Checking ${venues.length} venue${venues.length === 1 ? "" : "s"}${dayWord}${progress}...</div></div>`
-      : "";
-
-    const body = cards || (stillLoading ? "" : '<div class="card mut">No results found.</div>');
-    out.innerHTML = renderWeatherStrip() + body + spinner;
-    if (multiDay && stillLoading) {
-      searchStatus.textContent = `Checked ${daysDone} of ${dates.length} days.`;
-    }
-  }
-
-  // Kick off the weather forecast in parallel; repaint once it lands so the
-  // strip appears without holding up the availability results.
-  ensureWeather().then(repaint).catch(() => {});
-
-  repaint(); // show the initial spinner (plus weather strip if already cached)
-
-  try {
-    for (let di = 0; di < dates.length; di++) {
-      const iso = dates[di];
-      const ymd = iso.replace(/-/g, "");
-      const { ok, fail } = await checkAllVenues(venues, ymd, slot, after, before);
-
-      const okMap = {};
-      ok.forEach(o => okMap[o.v] = o);
-      const failMap = {};
-      fail.forEach(f => failMap[f.v] = f);
-
-      for (const v of venues) {
-        if (okMap[v]) venueDays[v].push({ iso, a: okMap[v].a, urls: okMap[v].urls, capturedAt: okMap[v].capturedAt });
-        else if (failMap[v]) venueDays[v].push({
-          iso,
-          error: failMap[v].error,
-          blocked: failMap[v].blocked
-        });
+  const after = el("after").value, before = el("before").value;
+  const slot = Number(el("slot").value);
+  const loading = run.done < run.total;
+  let matches = 0, errors = 0;
+  const results = run.venues.map(v => {
+    const entries = run.rows[v].filter(Boolean).map(entry => {
+      if (entry.error) { errors++; return entry; }
+      const a = {};
+      for (const [name,times] of Object.entries(entry.slots)) {
+        a[name] = aggregate(times,slot).filter(t => withinWindow(t,slot,after,before));
+        matches += a[name].length;
       }
-
-      daysDone++;
-      repaint();
-    }
-  } finally {
-    button.disabled = false;
-    button.textContent = "Check Availability";
-    button.removeAttribute("aria-busy");
-    searchStatus.textContent = `Availability check complete for ${venues.length} venue${venues.length === 1 ? "" : "s"}.`;
+      return {...entry, a};
+    });
+    return {v,entries,first:venueEarliest(entries)};
+  }).filter(item => item.entries.length);
+  results.sort((a,b) => a.first - b.first || a.v.localeCompare(b.v));
+  const progress = loading ? `Checking ${run.done} of ${run.total} venue dates…` :
+    matches ? `${matches} matching start time${matches === 1 ? "" : "s"}` :
+      errors ? "No matches in the results received" : "No available times match your filters";
+  const message = `${progress} · ${dayLabel(run.dates[0])}${run.dates.length > 1 ? " – " + dayLabel(run.dates.at(-1)) : ""}${errors ? " · " + errors + " unchecked" : ""}`;
+  el("searchStatus").textContent = message;
+  if (!out.querySelector(".result-info")) {
+    out.innerHTML = '<div class="result-info"></div><details id="weatherPanel" hidden><summary>Weather forecast</summary><div id="forecast"></div></details><div id="resultCards"></div>';
   }
-};
+  out.querySelector(".result-info").textContent = message;
+  const holder = el("resultCards");
+  const expanded = new Set([...holder.querySelectorAll("details[open]")].map(d=>d.dataset.venue));
+  for (const {v,entries} of results) {
+    let node = run.nodes.get(v);
+    const signature = [entries.length,slot,after,before,weatherCache.size].join("|");
+    if (!node || node.signature !== signature) {
+      const template = document.createElement("template");
+      template.innerHTML = renderVenueMultiDay(v,entries,after,before,run.dates.length > 1,entries.length < run.dates.length);
+      const next = template.content.firstElementChild;
+      if (expanded.has(v)) next.querySelector("details").open = true;
+      next.signature = signature;
+      if (node) node.replaceWith(next);
+      node = next;
+      run.nodes.set(v,node);
+    }
+    if (node.parentNode !== holder) holder.appendChild(node);
+  }
+  if (!loading || !run.sorted) {
+    results.forEach(({v},i) => {
+      const node = run.nodes.get(v);
+      if (holder.children[i] !== node) holder.insertBefore(node,holder.children[i] || null);
+    });
+    run.sorted = true;
+  }
+  if (!el("forecast").childElementCount && weatherCache.size) {
+    el("forecast").innerHTML = renderWeatherStrip();
+    el("weatherPanel").hidden = !el("forecast").childElementCount;
+  }
+}
+function startCapture(retry) {
+  try {
+    startCaptureBatchFromFilters(retry);
+  } catch {
+    showError("Capture needs browser storage. Allow site data and try again.");
+  }
+}
+async function runSearch(returned = false) {
+  const venues = selectedResultVenues();
+  const chosen = el("date").value;
+  if (!venues.length) return showError("Select at least one venue.");
+  if (!chosen || chosen < localDateISO()) return showError("Choose today or a future date.");
+  if (!returned && filterError()) return showError(filterError());
+  if (currentRun) currentRun.cancelled = true;
+  currentRun = null;
+  el("filter").disabled = true;
+  el("out").innerHTML = "";
+  statusLine.classList.remove("err");
+  if (!returned) statusLine.textContent = "";
+  if (!returned && selectedCaptureVenues().length) {
+    if (!mobileChrome && /^https?:$/.test(location.protocol)) return startCapture();
+    captures = {};
+    statusLine.textContent = "Use the official links below for Tennis Venues, or open the published page in Safari with Court Capture.";
+  }
+  const dates = Array.from({length:selectedCaptureDays()},(_,i)=>addDaysISO(chosen,i));
+  const run = currentRun = {venues,dates,done:0,total:venues.length*dates.length,
+    rows:Object.fromEntries(venues.map(v=>[v,[]])), nodes:new Map()};
+  const hours = new Map();
+  wxStart = chosen;
+  setBusy(true);
+  paintResults(run);
+  el("out").scrollIntoView({block:"start"});
+  ensureWeather().then(()=>paintResults(run)).catch(()=>{});
+  const tasks = [];
+  for (const [i,iso] of dates.entries()) {
+    for (const v of venues) {
+      const check = async () => {
+        if (run.cancelled) return;
+        try {
+          run.rows[v][i] = {iso,...await checkVenue(v,iso.replace(/-/g,""),hours)};
+        } catch (e) {
+          run.rows[v][i] = {iso,error:e.message || "No response",blocked:!!e.blocked};
+        }
+        if (run.cancelled) return;
+        run.done++;
+        el("filter").disabled = false;
+        if (!run.frame) run.frame = requestAnimationFrame(() => {
+          run.frame = null;
+          paintResults(run);
+        });
+      };
+      tasks.push(v in VENUES ? check() : runLimited(check));
+    }
+  }
+  try {
+    await Promise.all(tasks);
+  } finally {
+    if (run === currentRun) {
+      if (run.frame) cancelAnimationFrame(run.frame);
+      setBusy(false);
+      paintResults(run);
+    }
+  }
+}
+el("go").onclick = () => runSearch();
+el("out").addEventListener("click", event => {
+  const link = event.target.closest(".auto-capture-link");
+  if (!link) return;
+  event.preventDefault();
+  startCapture(link.dataset);
+});
+const pending = loadCaptureBatch();
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  const batch = loadCaptureBatch();
+  if (batch) renderCaptureBatchStatus(batch);
+  else {
+    stopCaptureBatchButton.hidden = true;
+    el("filter").hidden = false;
+    setBusy(false);
+    statusLine.textContent = "";
+  }
+});
+if (pending) {
+  restoreBatchFilters(pending);
+  renderCaptureBatchStatus(pending);
+}
+handleCaptureReturn();
 
 </script>
 </body>
