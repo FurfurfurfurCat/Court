@@ -1096,6 +1096,7 @@ body { padding-bottom:75px }
         <option value="21:30">9:30 PM</option>
         <option value="22:00">10:00 PM</option>
         <option value="22:30">10:30 PM</option>
+        <option value="23:00">11:00 PM</option>
       </select>
     </div>
 
@@ -1182,7 +1183,7 @@ for (let i = 0; i < 20; i++) {
 // Point this at your deployed Cloudflare Worker (see court-proxy-worker.js).
 // Replace the workers.dev host below with your own worker URL, keeping "/?url=" at the end.
 // You can temporarily fall back to "https://corsproxy.io/?url=" but POST-based
-// venues (Beecroft / Cowells Lane) will not work through it.
+// venues (Beecroft / Cowells Lane / Lane Cove West) will not work through it.
 const PROXY = "https://court-proxy.t5nd2ckjrm.workers.dev/?url=";
 
 // SportLogic host behind the Tennis Venues locations. Never fetched by this
@@ -1211,7 +1212,8 @@ const KRG = {
 
 const BCS = {
   "Beecroft":["https://bltc.tennisbcs.com.au", null],
-  "Cowells Lane":["https://etc.tennisbcs.com.au", null]
+  "Cowells Lane":["https://etc.tennisbcs.com.au", null],
+  "Lane Cove West":["https://lcw.tennisbcs.com.au", null, "/Applns/Bookings/Bookdisp2.aspx"]
 };
 
 const BCS_PATH = "/applns/bookings/Bookdisp2.aspx";
@@ -1224,6 +1226,7 @@ const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS), G
 // The Google Maps link is generated automatically from the address
 // (or the venue name if the address is left blank).
 const DETAILS = {
+  "Lane Cove West": { address:"Blackman Park, Lloyd Rees Drive, Lane Cove West NSW 2066", email:"bookings@lcwtennis.au", rate:"Casual $16.50/hr day · $18.50/hr night", rateNote:"Day before 5pm, night from 5pm. Three floodlit synthetic grass courts. Mon–Fri 6:30am–11pm, Sat 7:30am–noon and 5pm–11pm, Sun 8:30am–11pm." },
   [GALUWA]: { address:"180 River Road, Lane Cove NSW 2066", phone:"0283605555", rate:"$30/hr off-peak · $35/hr peak", rateNote:"Weekdays 7am–5pm off-peak. Weekdays from 5pm and weekends all day peak. Open daily 7am–10pm. Maximum 2 hours per booking.", booking:"https://galuwarecreation.com.au/court-hire-lane-cove-galuwa/#bookacourt" },
   "Richmond Park": { address:"Richmond Park, Rosedale Road, Gordon NSW 2072", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr", rateNote:"Two acrylic hard courts · 7am to sunset daily.", booking:"https://krg.bookable.net.au/venues/40/richmond-park-tennis-courts" },
   "St Ives Village Green": { address:"St Ives Village Green, Memorial Avenue, St Ives NSW 2075", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr · floodlights +$8.30/hr", rateNote:"Four acrylic hard courts · 7am to 10pm daily.", booking:"https://krg.bookable.net.au/venues/50/st-ives-village-green-tennis-courts" },
@@ -1292,7 +1295,7 @@ function bookUrl(v, iso = "") {
       ? `${base}/timeslot?date=${iso.replace(/-/g, "")}`
       : base;
   }
-  if (v in BCS) return BCS[v][0] + BCS_PATH;
+  if (v in BCS) return BCS[v][0] + (BCS[v][2] || BCS_PATH);
   return DETAILS[v]?.booking || `https://krg.bookable.net.au/venues/${KRG[v]}/`;
 }
 
@@ -1777,8 +1780,8 @@ function bcsParsePage(doc, into, urls, dir) {
 }
 
 async function bcs(key, ymd, slot) {
-  const [base, complex] = BCS[key];
-  const url = base + BCS_PATH;
+  const [, complex] = BCS[key];
+  const url = bookUrl(key);
   const dir = new URL("./", url).href;
 
   const arg = Math.round(

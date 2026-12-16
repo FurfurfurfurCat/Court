@@ -23,12 +23,12 @@ contact** on a result for the casual hire details. Confirm prices when booking.
 
 ## Venues
 
-Nine venues are checked directly, seven use Court Capture and one uses an embedded calendar.
+Ten venues are checked directly, seven use Court Capture and one uses an embedded calendar.
 
 | Venue | Source | How |
 |---|---|---|
 | Allan Small, Tyron, Roseville, Loyal Henry, Elizabeth, Richmond Park, St Ives Village Green | Ku-ring-gai Council (Bookable) | Automatic |
-| Beecroft, Cowells Lane | tennisbcs.com.au | Automatic |
+| Beecroft, Cowells Lane, Lane Cove West | tennisbcs.com.au | Automatic |
 | Marsfield, GPA, Ryde, Artarmon, Vince Barclay, Midson, Pennant Hills | tennisvenues.com.au | Automatic browser-assisted capture — see below |
 | Galuwa Lane Cove | Mindbody | Live tennis calendar with optional automatic filtering |
 
