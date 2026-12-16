@@ -901,6 +901,10 @@ body { padding-bottom:75px }
 #backTop { position:fixed; bottom:calc(14px + env(safe-area-inset-bottom)); right:16px; z-index:6;
   background:var(--txt); padding:12px 16px; border-radius:24px; color:white; text-decoration:none; font-weight:700; font-size:14px }
 #out:focus { outline:none }
+.galuwa-calendar { width:100%; height:clamp(470px,76vh,820px); border:0; display:block; margin-top:10px }
+.galuwa-note { margin:8px 0; line-height:1.5; overflow-wrap:anywhere }
+.galuwa-note a { color:var(--acc2); font-weight:700 }
+#galuwaTimes .t { cursor:default }
 #out .card { backdrop-filter:none; background:white }
 #out details { margin-top:12px; border-top:1px solid var(--line); padding-top:10px }
 #out summary { cursor:pointer; font-size:14px; font-weight:700; color:var(--acc2); padding:6px 0 }
@@ -1211,12 +1215,16 @@ const BCS = {
 };
 
 const BCS_PATH = "/applns/bookings/Bookdisp2.aspx";
-const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS)];
+const GALUWA = "Galuwa Lane Cove";
+const MINDBODY = "https://go.mindbodyonline.com";
+const GALUWA_SERVICES = {30:29, 60:30, 90:31, 120:32};
+const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS), GALUWA];
 
 // Venue contact details. Fill in "address" and "phone" for each venue.
 // The Google Maps link is generated automatically from the address
 // (or the venue name if the address is left blank).
 const DETAILS = {
+  [GALUWA]: { address:"180 River Road, Lane Cove NSW 2066", phone:"0283605555", rate:"$30/hr off-peak · $35/hr peak", rateNote:"Weekdays 7am–5pm off-peak. Weekdays from 5pm and weekends all day peak. Open daily 7am–10pm. Maximum 2 hours per booking.", booking:"https://galuwarecreation.com.au/court-hire-lane-cove-galuwa/#bookacourt" },
   "Richmond Park": { address:"Richmond Park, Rosedale Road, Gordon NSW 2072", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr", rateNote:"Two acrylic hard courts · 7am to sunset daily.", booking:"https://krg.bookable.net.au/venues/40/richmond-park-tennis-courts" },
   "St Ives Village Green": { address:"St Ives Village Green, Memorial Avenue, St Ives NSW 2075", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr · floodlights +$8.30/hr", rateNote:"Four acrylic hard courts · 7am to 10pm daily.", booking:"https://krg.bookable.net.au/venues/50/st-ives-village-green-tennis-courts" },
   "Marsfield":     { address:"87 Abuklea Rd, Marsfield NSW 2122", phone:"0408401462", email:"info@tennisnation.com.au", map:"https://www.google.com/maps/search/?api=1&query=Tennis+Nation+by+Rod+Fahey+Marsfield,+87+Abuklea+Rd,+Marsfield+NSW+2122", rate:"$25/hr off-peak · $30/hr peak", rateNote:"Off-peak: weekdays before 4pm.", rateUrl:"https://tennisnation.com.au/court-hire/" },
@@ -2566,12 +2574,93 @@ function showError(message) {
   statusLine.textContent = message;
   setBusy(false);
 }
+// Mindbody's "First Available" starts are for an exact duration across all
+// tennis courts. Combining adjacent times could combine two different courts.
+function showGaluwa(run, slot, after, before) {
+  const card = el("galuwaCard");
+  const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"Australia/Sydney"}).format(new Date());
+  const last = addDaysISO(today,7);
+  const dates = run.dates.filter(iso => iso >= today && iso <= last);
+  const service = GALUWA_SERVICES[slot];
+  const url = MINDBODY + "/book/widgets/appointments/view/974479625ad/schedule?locationId=1&serviceId=" + service + "&staffId=any_staff";
+  if (card.dataset.service !== String(service)) {
+    card.classList.remove("venue-empty");
+    card.dataset.service = String(service);
+    const range = dates.length > 1 ? dayLabel(dates[0]) + " – " + dayLabel(dates.at(-1)) : dayLabel(dates[0] || run.dates[0]);
+    const outside = dates.length !== run.dates.length
+      ? `<p class="galuwa-note mut">Bookings open seven days ahead. Dates after ${esc(dayLabel(last))} aren’t open yet.</p>` : "";
+    card.innerHTML = `<div class="summary"><div class="head">Galuwa · Lane Cove</div><span class="mut">Tennis · ${slot} min</span></div>
+      ${outside}
+      ${dates.length ? `<div class="galuwa-note"><b>${esc(range)}</b></div>
+        <div id="galuwaTimes" aria-live="polite"></div>
+        <div class="galuwa-note mut" id="galuwaHelp">Choose your date in the calendar below. It opens on today.
+          ${mobileChrome ? "For automatic date and time filters, use Safari on iPhone or Chrome on a computer." :
+            'For automatic filtering, install <a href="galuwa-capture.user.js" target="_blank" rel="noopener">Galuwa Capture</a> in Userscripts or Tampermonkey and allow it on go.mindbodyonline.com.'}</div>
+        <details id="galuwaPanel" open><summary>Live calendar &amp; booking</summary>
+          <div class="galuwa-note mut">Confirm the date and time in Mindbody. <a href="${esc(url)}" target="_blank" rel="noopener">Open tennis calendar ↗</a></div>
+          <iframe class="galuwa-calendar" id="galuwaFrame" title="Galuwa tennis times and booking, ${slot} minutes" src="${esc(url)}"></iframe>
+        </details>` : ""}
+      <details><summary>Rates &amp; contact · ${esc(DETAILS[GALUWA].rate)}</summary>${venueMetaHtml(GALUWA)}</details>`;
+    const frame = el("galuwaFrame");
+    run.mindbody = {dates,slot,frame,days:new Map(),ready:false,done:false};
+    if (frame) {
+      const connect = () => {
+        if (frame === el("galuwaFrame") && !run.mindbody.ready)
+          frame.contentWindow.postMessage({type:"galuwa-search",dates,slot}, MINDBODY);
+      };
+      frame.onload = connect;
+      // Extension injection may happen slightly after the frame's load event.
+      setTimeout(connect, 1800);
+      setTimeout(connect, 4500);
+    }
+  }
+  const state = run.mindbody;
+  if (!state.ready) return;
+  let total = 0;
+  el("galuwaTimes").innerHTML = dates.map(iso => {
+    const times = state.days.get(iso);
+    if (!times) return "";
+    const matches = times.filter(t => withinWindow(t,slot,after,before));
+    total += matches.length;
+    return `<div class="court-day">${esc(dayLabel(iso))}</div>` +
+      (matches.length ? `<div class="times">${matches.map(t=>`<span class="t">${esc(t)}</span>`).join("")}</div>`
+        : '<p class="mut">No matching start times.</p>');
+  }).join("");
+  const complete = state.done && state.days.size === dates.length;
+  card.classList.toggle("venue-empty", complete && dates.length === run.dates.length && total === 0);
+  if (complete) {
+    const count = total ? `${total} Galuwa start time${total === 1 ? "" : "s"}` : "No matching Galuwa times";
+    const info = el("out").querySelector(".result-info");
+    info.textContent = info.textContent.replace(run.total ? "Galuwa shown separately" : "Galuwa tennis calendar", count);
+    el("searchStatus").textContent = info.textContent;
+  }
+  el("galuwaHelp").textContent = state.done
+    ? (state.days.size === dates.length ? "First available court · confirm your date and time in the calendar to book."
+      : "Some dates couldn’t be read. Check those dates in the live calendar.")
+    : `Checking Galuwa dates · ${state.days.size} of ${dates.length}`;
+}
+
+window.addEventListener("message", event => {
+  const run = currentRun, state = run?.mindbody, data = event.data;
+  if (event.origin !== MINDBODY || !state?.frame || event.source !== state.frame.contentWindow ||
+      data?.type !== "galuwa-result" || data.slot !== state.slot || state.done) return;
+  if (data.done) state.done = true;
+  else if (state.dates.includes(data.date) && Array.isArray(data.times) &&
+           data.times.every(t => typeof t === "string" && /^(?:0[7-9]|1\d|2[01]):[0-5]\d$/.test(t))) {
+    state.days.set(data.date, [...new Set(data.times)].sort());
+  } else return;
+  state.ready = true;
+  paintResults(run);
+});
+
 function paintResults(run) {
   if (run !== currentRun || run.cancelled) return;
   const error = filterError();
   const out = el("out");
   if (error) {
-    out.innerHTML = `<div class="card err">${esc(error)}</div>`;
+    if (!out.querySelector(".result-info")) out.innerHTML = '<div class="card err"></div>';
+    out.querySelector(".result-info, .err").textContent = error;
+    for (const child of out.querySelectorAll("#galuwaCard, #resultCards")) child.hidden = true;
     return;
   }
   const after = el("after").value, before = el("before").value;
@@ -2591,16 +2680,22 @@ function paintResults(run) {
     return {v,entries,first:venueEarliest(entries)};
   }).filter(item => item.entries.length);
   results.sort((a,b) => a.first - b.first || a.v.localeCompare(b.v));
-  const progress = loading ? `Checking ${run.done} of ${run.total} venue dates…` :
+  const progress = !run.total ? "Galuwa tennis calendar" : loading ? `Checking ${run.done} of ${run.total} venue dates…` :
     matches ? `${matches} matching start time${matches === 1 ? "" : "s"}` :
-      errors ? "No matches in the results received" : "No available times match your filters";
+      run.galuwa ? "No matches at the other venues checked" : errors ? "No matches in the results received" : "No available times match your filters";
   const message = `${progress} · ${dayLabel(run.dates[0])}${run.dates.length > 1 ? " – " + dayLabel(run.dates.at(-1)) : ""}${errors ? " · " + errors + " unchecked" : ""}`;
   el("searchStatus").textContent = message;
   if (!out.querySelector(".result-info")) {
-    out.innerHTML = '<div class="result-info"></div><details id="weatherPanel" hidden><summary>Weather forecast</summary><div id="forecast"></div></details><div id="resultCards"></div>';
+    out.innerHTML = '<div class="result-info"></div><details id="weatherPanel" hidden><summary>Weather forecast</summary><div id="forecast"></div></details><div id="galuwaCard" class="card" hidden></div><div id="resultCards"></div>';
   }
-  out.querySelector(".result-info").textContent = message;
+  out.querySelector(".result-info").textContent = message + (run.total && run.galuwa ? " · Galuwa shown separately" : "");
+  el("galuwaCard").hidden = !run.galuwa;
+  if (run.galuwa) {
+    showGaluwa(run,slot,after,before);
+    el("filter").disabled = false;
+  }
   const holder = el("resultCards");
+  holder.hidden = false;
   const expanded = new Set([...holder.querySelectorAll("details[open]")].map(d=>d.dataset.venue));
   for (const {v,entries} of results) {
     let node = run.nodes.get(v);
@@ -2654,7 +2749,9 @@ async function runSearch(returned = false) {
     statusLine.textContent = "Use the official links below for Tennis Venues, or open the published page in Safari with Court Capture.";
   }
   const dates = Array.from({length:selectedCaptureDays()},(_,i)=>addDaysISO(chosen,i));
-  const run = currentRun = {venues,dates,done:0,total:venues.length*dates.length,
+  const automatic = venues.filter(v => v !== GALUWA);
+  const run = currentRun = {venues:automatic,dates,done:0,total:automatic.length*dates.length,
+    galuwa:venues.includes(GALUWA),
     rows:Object.fromEntries(venues.map(v=>[v,[]])), nodes:new Map()};
   const hours = new Map();
   wxStart = chosen;
@@ -2664,7 +2761,7 @@ async function runSearch(returned = false) {
   ensureWeather().then(()=>paintResults(run)).catch(()=>{});
   const tasks = [];
   for (const [i,iso] of dates.entries()) {
-    for (const v of venues) {
+    for (const v of automatic) {
       const check = async () => {
         if (run.cancelled) return;
         try {

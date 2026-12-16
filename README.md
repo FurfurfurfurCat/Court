@@ -23,13 +23,27 @@ contact** on a result for the casual hire details. Confirm prices when booking.
 
 ## Venues
 
-Nine of the sixteen venues work without an extension.
+Nine venues are checked directly, seven use Court Capture and one uses an embedded calendar.
 
 | Venue | Source | How |
 |---|---|---|
 | Allan Small, Tyron, Roseville, Loyal Henry, Elizabeth, Richmond Park, St Ives Village Green | Ku-ring-gai Council (Bookable) | Automatic |
 | Beecroft, Cowells Lane | tennisbcs.com.au | Automatic |
 | Marsfield, GPA, Ryde, Artarmon, Vince Barclay, Midson, Pennant Hills | tennisvenues.com.au | Automatic browser-assisted capture — see below |
+| Galuwa Lane Cove | Mindbody | Live tennis calendar with optional automatic filtering |
+
+## Galuwa Lane Cove
+
+Select Galuwa and press **Check Availability**. The official Mindbody calendar
+opens inside the result for your chosen duration. Choose the date on that
+calendar to view times and book. Bookings open seven days ahead.
+
+For automatic date and time filtering, install [Galuwa Capture](https://furfurfurfurcat.github.io/Court/galuwa-capture.user.js)
+using Userscripts in Safari or Tampermonkey in desktop Chrome. Allow the
+extension on `go.mindbodyonline.com` and run the search again. This separate
+helper reads visible start times for the first available court. Changing the
+duration loads the matching tennis service. From and To filter those starts
+locally. Selecting a time and confirming a booking happen in Mindbody.
 
 The Ku-ring-gai courts include unlit ones, where the council opens at sunrise
 and closes at sunset. Those sunrise/sunset times are computed per date (NOAA
