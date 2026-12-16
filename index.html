@@ -934,10 +934,48 @@ body { padding-bottom:75px }
   .search-card { padding:10px }
   .form-grid .field:nth-child(-n+2),.form-grid .field:nth-child(n+5) { grid-column:1/-1 }
 }
+
+.floating-hearts {
+  --sway:14px;
+  position:fixed;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  user-select:none;
+  z-index:-1;
+}
+.floating-hearts span {
+  --edge:clamp(0px, calc((50vw - 490px) * var(--lane)), 22vw);
+  position:absolute;
+  top:-44px;
+  left:var(--edge);
+  line-height:1;
+  font-size:var(--size);
+  animation:heart-drift var(--duration) linear var(--delay) infinite;
+}
+.floating-hearts span:nth-child(even) { left:auto; right:var(--edge) }
+@keyframes heart-drift {
+  0%   { transform:translate(0,0) rotate(-8deg); opacity:0 }
+  9%   { opacity:.85 }
+  25%  { transform:translate(var(--sway),calc(25vh + 11px)) rotate(8deg) }
+  50%  { transform:translate(calc(-1 * var(--sway)),calc(50vh + 22px)) rotate(-8deg) }
+  75%  { transform:translate(var(--sway),calc(75vh + 33px)) rotate(8deg) }
+  92%  { opacity:.85 }
+  100% { transform:translate(0,calc(100vh + 44px)) rotate(-8deg); opacity:0 }
+}
+@media (max-width:1000px) {
+  .floating-hearts { --sway:2px }
+  .floating-hearts span { --edge:2px; font-size:13px }
+  .floating-hearts span:nth-child(n+9) { display:none }
+}
+@media (prefers-reduced-motion:reduce) {
+  .floating-hearts { display:none }
+}
 </style>
 </head>
 
 <body>
+<div class="floating-hearts" aria-hidden="true"></div>
 <h1 id="top">🎾 Court Availability</h1>
 <div class="subtitle">Find a tennis court in northern Sydney.</div>
 
@@ -1122,6 +1160,20 @@ body { padding-bottom:75px }
 <div id="searchStatus" class="sr-only" role="status" aria-live="polite"></div>
 
 <script>
+// Stagger the hearts so they are already drifting when the page opens.
+const hearts = document.querySelector(".floating-hearts");
+const pinkHearts = ["💕", "💗", "💖", "🩷"];
+for (let i = 0; i < 20; i++) {
+  const heart = document.createElement("span");
+  heart.textContent = pinkHearts[i % pinkHearts.length];
+  const duration = 10 + (i * 3 % 7);
+  heart.style.setProperty("--duration", duration + "s");
+  heart.style.setProperty("--delay", -(0.1 + (i * 0.381966) % 0.88) * duration + "s");
+  heart.style.setProperty("--size", (18 + i * 7 % 19) + "px");
+  heart.style.setProperty("--lane", (0.08 + (i * 7 % 19) * 0.045).toFixed(3));
+  hearts.appendChild(heart);
+}
+
 // Proxy setting.
 // Point this at your deployed Cloudflare Worker (see court-proxy-worker.js).
 // Replace the workers.dev host below with your own worker URL, keeping "/?url=" at the end.
