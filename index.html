@@ -1259,10 +1259,15 @@ function mapUrl(v) {
   return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
 }
 
-// Courts to hide from a venue's results, matched case-insensitively by name.
-const HIDE_COURTS = {
-  "Marsfield": /mini/i
-};
+// Match facility labels across booking systems without filtering venue names.
+function excludedCourt(name) {
+  const label = String(name || "").normalize("NFKC").toLowerCase()
+    .replace(/&(?:nbsp|#160|#xa0);/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+  if (/\bmini(?:tennis)?(?:courts?)?(?=\d|\b)|\bcourts?\s*\d*mini\b/.test(label)) return true;
+  // A numbered court may use the clubhouse as a location landmark.
+  const facility = label.replace(/\b(?:near|beside|next to|opposite|behind|by)\s+(?:the\s+)?(?:club ?house|pavilion|shelter)\b/g, "");
+  return /\b(?:club ?houses?|club ?rooms?|pavilions?|shelters?)(?=\d|\b)/.test(facility);
+}
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, ch => ({
@@ -1546,10 +1551,13 @@ function normaliseCapture(raw) {
 
   const courts = {};
   let count = 0;
+  let hasCourtLabels = false;
 
   for (const [rawName, rawEntries] of Object.entries(value.courts)) {
     const name = String(rawName).replace(/\s+/g, " ").trim().slice(0, 120);
     if (!name || !Array.isArray(rawEntries)) continue;
+    hasCourtLabels = true;
+    if (excludedCourt(name)) continue;
 
     const byTime = new Map();
     for (const item of rawEntries) {
@@ -1590,7 +1598,7 @@ function normaliseCapture(raw) {
     count += entries.length;
   }
 
-  if (!Object.keys(courts).length) throw new Error("No valid courts were found in the capture.");
+  if (!hasCourtLabels) throw new Error("No valid courts were found in the capture.");
 
   return {
     venue,
@@ -1611,6 +1619,7 @@ function capturedVenueResult(v, ymd, slot) {
   const urls = {};
 
   for (const [court, entries] of Object.entries(capture.courts || {})) {
+    if (excludedCourt(court)) continue; // Also filter captures saved before this update.
     const rawTimes = entries.map(item => item.time).sort();
     slots[court] = aggregate(rawTimes, slot);
     urls[court] = {};
@@ -1647,8 +1656,7 @@ async function krg(key, ymd, slot, hours) {
   for (const it of oh) {
     const b = it.BookableID || "";
     if (!b.startsWith("SC-")) continue;
-    // Bookable includes the Roseville Park Pavilion alongside the tennis courts.
-    if (key === "Roseville" && (b === "SC-348" || /pavilion/i.test(it.SectionName))) continue;
+    if (excludedCourt(it.SectionName) || (key === "Roseville" && b === "SC-348")) continue;
 
     const det = (it.OpeningHour && it.OpeningHour.Details) || [];
     const windows = [];
@@ -1789,6 +1797,8 @@ function bcsParsePage(doc, into, urls, dir) {
 
     if (i >= 0 && i < names.length) {
       const nm = names[i];
+      // Keep the original column index so later courts retain their booking links.
+      if (excludedCourt(nm)) continue;
       const time = bcsTime(decodeURIComponent(m[3]));
 
       if (time) {
@@ -1856,18 +1866,7 @@ async function checkVenue(v, ymd, hours) {
   } else if (v in BCS) res = await bcs(v, ymd, 30);
   else res = await krg(v, ymd, 30, hours);
 
-  const { slots, urls, capturedAt = null } = res;
-  const hide = HIDE_COURTS[v];
-  if (hide) {
-    for (const c in slots) {
-      if (hide.test(c)) {
-        delete slots[c];
-        delete urls[c];
-      }
-    }
-  }
-
-  return { slots, urls, capturedAt, notices:res.notices };
+  return res;
 }
 
 // --- Request throttling ---------------------------------------------------

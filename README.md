@@ -15,6 +15,8 @@ you actually play in.
 - Venue address, phone, email, rates and a maps link on every card
 
 Select venues and choose **Save selection** to recall them with **★ Favourites**.
+Search results and counts exclude mini courts, clubhouses, club rooms,
+pavilions and shelters when identified by the booking system.
 **Today** and **Tomorrow** select one day. **Weekend** selects the upcoming
 Saturday and Sunday, or just Sunday when used on Sunday. **Check Availability**
 refreshes the selected dates. Adjust From, To or Duration to filter the current
