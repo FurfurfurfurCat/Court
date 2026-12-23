@@ -941,6 +941,9 @@ body { padding-bottom:75px }
   .search-card { padding:10px }
   .form-grid .field:nth-child(-n+2),.form-grid .field:nth-child(n+5) { grid-column:1/-1 }
 }
+@media (max-width:350px) {
+  .venues label { padding-inline:5px; gap:4px; font-size:12px }
+}
 
 .floating-hearts {
   --sway:14px;
@@ -1226,6 +1229,26 @@ const GALUWA_SERVICES = {30:29, 60:30, 90:31, 120:32};
 const CHATSWOOD = "Chatswood Tennis Club";
 const CLUB_BOOKING = "https://play.tennis.com.au/chatswoodtennisclub/Booking/";
 const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS), GALUWA, CHATSWOOD];
+
+// Display names only. Favourites, captures and booking links use the original keys.
+const SHORT_VENUES = {
+  "St Ives Village Green": "St Ives",
+  [GALUWA]: "Galuwa",
+  [CHATSWOOD]: "Chatswood"
+};
+
+function venueHeading(v) {
+  return `<div class="head" title="${esc(v)}">${esc(SHORT_VENUES[v] || v)}</div>`;
+}
+
+function courtLabel(name) {
+  return name
+    .replace(/\bacrylic hard courts?\s*(?=#?\d)/i, "Hard ")
+    .replace(/\bsynthetic grass courts?\s*(?=#?\d)/i, "Syn Grass ")
+    .replace(/\bsynthetic grass\b/i, "Syn Grass")
+    .replace(/\bacrylic hard court\b/i, "Hard Court")
+    .replace(/\btennis court\b/i, "Court");
+}
 
 // Venue contact details. Fill in "address" and "phone" for each venue.
 // The Google Maps link is generated automatically from the address
@@ -2031,7 +2054,8 @@ function renderWeatherStrip() {
 function venueMetaHtml(v) {
   const d = DETAILS[v] || {};
   const rows = [];
-  rows.push(`<span class="mi">🎾</span><a class="book" href="${esc(bookUrl(v))}" target="_blank" rel="noopener">Book Court ↗</a>`);
+  const bookingLabel = SHORT_VENUES[v] ? "Book at " + v : "Book Court";
+  rows.push(`<span class="mi">🎾</span><a class="book" href="${esc(bookUrl(v))}" target="_blank" rel="noopener">${esc(bookingLabel)} ↗</a>`);
   if (d.address) rows.push(`<span class="mi">📍</span><a href="${esc(mapUrl(v))}" target="_blank" rel="noopener" title="Open in Google Maps">${esc(d.address)} ↗</a>`);
   else rows.push(`<span class="mi">📍</span><a href="${esc(mapUrl(v))}" target="_blank" rel="noopener">Open in Google Maps ↗</a>`);
   if (d.phone) rows.push(`<span class="mi">📞</span><a href="tel:${esc(d.phone.replace(/[^\d+]/g, ""))}">${esc(d.phone)}</a>`);
@@ -2044,8 +2068,8 @@ function venueMetaHtml(v) {
 function courtHtml(v, c, times, urls, iso) {
   return `
       <div class="court">
-        <a class="book" href="${esc(bookUrl(v,iso))}" target="_blank" rel="noopener">
-          <b>${esc(c)}</b> ↗
+        <a class="book" href="${esc(bookUrl(v,iso))}" target="_blank" rel="noopener" title="${esc(c)}">
+          <b>${esc(courtLabel(c))}</b> ↗
         </a>
         <span class="mut">(${times.length})</span>
         <div class="times">
@@ -2089,7 +2113,7 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
   const count = total ? `${total} slot${total === 1 ? "" : "s"}` :
     loading ? "Checking…" : anyError ? "Couldn’t check all times" : "0 slots";
   let h = `<div class="card${emptyClass}"><div class="summary">
-    <div class="head">${esc(v)}</div><div class="${total ? "ok" : "mut"}">${count}</div></div>`;
+    ${venueHeading(v)}<div class="${total ? "ok" : "mut"}">${count}</div></div>`;
   const capturedTimes = entries.filter(e => e.capturedAt).map(e => e.capturedAt).sort();
   const captured = capturedTimes[capturedTimes.length - 1];
   if (captured) {
@@ -2145,7 +2169,8 @@ const vbox = document.getElementById("venues");
 
 ALL.forEach(v => {
   const l = document.createElement("label");
-  l.innerHTML = `<input type="checkbox" value="${esc(v)}"> ${esc(v)}`;
+  if (SHORT_VENUES[v]) l.title = v;
+  l.innerHTML = `<input type="checkbox" value="${esc(v)}"> ${esc(SHORT_VENUES[v] || v)}`;
   vbox.appendChild(l);
 });
 
@@ -2614,7 +2639,7 @@ function showGaluwa(run, slot, after, before) {
     const range = dates.length > 1 ? dayLabel(dates[0]) + " – " + dayLabel(dates.at(-1)) : dayLabel(dates[0] || run.dates[0]);
     const outside = dates.length !== run.dates.length
       ? `<p class="galuwa-note mut">Bookings open seven days ahead. Dates after ${esc(dayLabel(last))} aren’t open yet.</p>` : "";
-    card.innerHTML = `<div class="summary"><div class="head">Galuwa · Lane Cove</div><span class="mut">Tennis · ${slot} min</span></div>
+    card.innerHTML = `<div class="summary">${venueHeading(GALUWA)}<span class="mut">Tennis · ${slot} min</span></div>
       ${outside}
       ${dates.length ? `<div class="galuwa-note"><b>${esc(range)}</b></div>
         <div id="galuwaTimes" aria-live="polite"></div>
@@ -2774,7 +2799,7 @@ function showChatswood(run,slot,after,before) {
     if (manual.length || notes.length) inner.classList.remove("venue-empty");
     inner.querySelector(".summary").insertAdjacentHTML("afterend",info);
   } else {
-    card.innerHTML = `<div class="card"><div class="summary"><div class="head">${CHATSWOOD}</div>
+    card.innerHTML = `<div class="card"><div class="summary">${venueHeading(CHATSWOOD)}
       <span class="mut">${manual.length ? "Official schedule" : "Casual hire"}</span></div>${info}
       <details><summary>Rates &amp; contact · ${esc(DETAILS[CHATSWOOD].rate)}</summary>${venueMetaHtml(CHATSWOOD)}</details></div>`;
   }
