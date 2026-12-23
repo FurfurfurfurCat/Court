@@ -902,6 +902,9 @@ body { padding-bottom:75px }
   background:var(--txt); padding:12px 16px; border-radius:24px; color:white; text-decoration:none; font-weight:700; font-size:14px }
 #out:focus { outline:none }
 .galuwa-calendar { width:100%; height:clamp(470px,76vh,820px); border:0; display:block; margin-top:10px }
+.club-controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:12px 0 }
+.club-controls select { width:auto; max-width:100%; min-height:44px; font-size:16px; margin:0 }
+.club-controls a { margin:0; padding:10px 12px; background:var(--acc); color:white; border-radius:14px; text-decoration:none; font-weight:700 }
 .galuwa-note { margin:8px 0; line-height:1.5; overflow-wrap:anywhere }
 .galuwa-note a { color:var(--acc2); font-weight:700 }
 #galuwaTimes .t { cursor:default }
@@ -1220,12 +1223,15 @@ const BCS_PATH = "/applns/bookings/Bookdisp2.aspx";
 const GALUWA = "Galuwa Lane Cove";
 const MINDBODY = "https://go.mindbodyonline.com";
 const GALUWA_SERVICES = {30:29, 60:30, 90:31, 120:32};
-const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS), GALUWA];
+const CHATSWOOD = "Chatswood Tennis Club";
+const CLUB_BOOKING = "https://play.tennis.com.au/chatswoodtennisclub/Booking/";
+const ALL = [...Object.keys(VENUES), ...Object.keys(KRG), ...Object.keys(BCS), GALUWA, CHATSWOOD];
 
 // Venue contact details. Fill in "address" and "phone" for each venue.
 // The Google Maps link is generated automatically from the address
 // (or the venue name if the address is left blank).
 const DETAILS = {
+  [CHATSWOOD]: { address:"120A Fullers Road, Chatswood West NSW 2067", email:"support@chatswoodtennisclub.com.au", rate:"$30/hr off-peak · $37/hr peak", rateNote:"Weekdays 7am–5pm off-peak. Weekdays from 5pm and weekends all day peak. Six synthetic grass courts. Book for 30, 60 or 90 minutes.", booking:"https://chatswoodtennisclub.com.au/book-a-court/" },
   "Lane Cove West": { address:"Blackman Park, Lloyd Rees Drive, Lane Cove West NSW 2066", email:"bookings@lcwtennis.au", rate:"Casual $16.50/hr day · $18.50/hr night", rateNote:"Day before 5pm, night from 5pm. Three floodlit synthetic grass courts. Mon–Fri 6:30am–11pm, Sat 7:30am–noon and 5pm–11pm, Sun 8:30am–11pm." },
   [GALUWA]: { address:"180 River Road, Lane Cove NSW 2066", phone:"0283605555", rate:"$30/hr off-peak · $35/hr peak", rateNote:"Weekdays 7am–5pm off-peak. Weekdays from 5pm and weekends all day peak. Open daily 7am–10pm. Maximum 2 hours per booking.", booking:"https://galuwarecreation.com.au/court-hire-lane-cove-galuwa/#bookacourt" },
   "Richmond Park": { address:"Richmond Park, Rosedale Road, Gordon NSW 2072", phone:"0294240754", email:"recreationbookings@krg.nsw.gov.au", rate:"Casual $23.40/hr", rateNote:"Two acrylic hard courts · 7am to sunset daily.", booking:"https://krg.bookable.net.au/venues/40/richmond-park-tennis-courts" },
@@ -1289,6 +1295,7 @@ function dayLabel(iso) {
 }
 
 function bookUrl(v, iso = "") {
+  if (v === CHATSWOOD && iso) return CLUB_BOOKING + "BookByDate#?date=" + iso + "&resource-group-id=e3b1c03b-6b2e-459a-afae-48e1b9f4bfda";
   if (v in VENUES) {
     const base = `https://www.tennisvenues.com.au/booking/${VENUES[v]}`;
     return /^\d{4}-\d{2}-\d{2}$/.test(iso)
@@ -2022,10 +2029,10 @@ function venueMetaHtml(v) {
 }
 
 // One court's row of bookable times.
-function courtHtml(v, c, times, urls) {
+function courtHtml(v, c, times, urls, iso) {
   return `
       <div class="court">
-        <a class="book" href="${esc(bookUrl(v))}" target="_blank" rel="noopener">
+        <a class="book" href="${esc(bookUrl(v,iso))}" target="_blank" rel="noopener">
           <b>${esc(c)}</b> ↗
         </a>
         <span class="mut">(${times.length})</span>
@@ -2105,7 +2112,7 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
       h += `<div class="court-day">${esc(dayLabel(e.iso))}${wxInline(e.iso)}<span class="cd-count">${dayTotal} slot${dayTotal === 1 ? "" : "s"}</span></div>`;
     }
 
-    for (const c of courts) h += courtHtml(v, c, e.a[c], e.urls);
+    for (const c of courts) h += courtHtml(v, c, e.a[c], e.urls, e.iso);
     rendered = true;
   }
 
@@ -2656,6 +2663,138 @@ window.addEventListener("message", event => {
   paintResults(run);
 });
 
+// The club's public widget offers today and the next five dates.
+// Its holiday notice takes precedence over gaps in the regular timetable.
+function chatswoodDates(dates) {
+  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Australia/Sydney"}).format(new Date());
+  const last = addDaysISO(today,5);
+  const closed = iso => iso >= "2026-12-25" && iso < "2027-01-02";
+  const notes = [];
+  if (dates.some(closed)) notes.push("No casual bookings from 25 Dec 2026 to 1 Jan 2027 inclusive.");
+  if (dates.some(d => d > last && !closed(d))) notes.push("ClubSpark currently lists dates through " + dayLabel(last) + ".");
+  return {dates:dates.filter(d=>d>=today && d<=last && !closed(d)), notes};
+}
+
+function chatswoodSearch(dates) {
+  const state = chatswoodDates(dates);
+  if (!state.dates.length || !document.documentElement.hasAttribute("data-chatswood-search")) return state;
+  state.pending = true;
+  const id = crypto.randomUUID();
+  state.request = new Promise(resolve => {
+    const finish = result => {
+      clearTimeout(timer);
+      window.removeEventListener("message", receive);
+      state.pending = false;
+      state.days = result;
+      resolve();
+    };
+    const receive = event => {
+      const data = event.data;
+      if (event.source !== window || event.origin !== location.origin ||
+          data?.type !== "chatswood-result" || data.id !== id) return;
+      finish(data.days);
+    };
+    const timer = setTimeout(()=>finish(null),15000);
+    window.addEventListener("message", receive);
+    window.postMessage({type:"chatswood-search",id,dates:state.dates},location.origin);
+  });
+  return state;
+}
+
+function chatswoodStarts(iso, courts, slot, after, before) {
+  if (!Array.isArray(courts) || courts.length !== 6) return null;
+  const a = {}, urls = {};
+  const now = new Date().toLocaleString("sv-SE",{timeZone:"Australia/Sydney",hour12:false});
+  const guid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+  for (const {name,id,sessions} of courts) {
+    if (!/^Court [1-6]$/.test(name) || a[name] || !guid.test(id) || !Array.isArray(sessions)) return null;
+    urls[name] = {};
+    for (const [start,end,session] of sessions) {
+      if (!guid.test(session) || !Number.isInteger(start) || !Number.isInteger(end) ||
+          start < 420 || end > 1320 || start >= end || start % 30 || end % 30) return null;
+      for (let m=start; m+slot<=end; m+=30) {
+        const time = fmt(m);
+        if (iso+" "+time+":00" < now || !withinWindow(time,slot,after,before)) continue;
+        const query = new URLSearchParams({SessionID:session,ResourceID:id,Date:iso,StartTime:m,EndTime:m+slot,Direct:"False"});
+        urls[name][time] = CLUB_BOOKING+"Book?"+query;
+      }
+    }
+    a[name] = Object.keys(urls[name]).sort();
+  }
+  return {iso,a,urls};
+}
+
+function chatswoodCalendar(dates,slot) {
+  return `<p class="mut">Choose a time to check on ClubSpark. Availability opens in a new tab.</p>
+    <div class="club-controls">
+      <select id="clubDate" aria-label="Chatswood date">${dates.map(d=>`<option value="${d}">${esc(dayLabel(d))}</option>`).join("")}</select>
+      <select id="clubTime" aria-label="Start time to check"></select>
+      <a id="clubCheck" target="_blank" rel="noopener">Check ${slot} min ↗</a>
+      <span id="clubNoTimes" class="mut" hidden>No remaining start times within these hours.</span>
+    </div>
+    <a class="manual-link" id="clubOpen" target="_blank" rel="noopener">Open full schedule ↗</a>`;
+}
+
+function showChatswood(run,slot,after,before) {
+  const state = run.club, card = el("clubCard");
+  const signature = [state.pending,slot,after,before].join("|");
+  if (card.dataset.filters === signature) return state.count;
+  card.dataset.filters = signature;
+  const priorDate = el("clubDate")?.value, priorTime = el("clubTime")?.value;
+  const entries = [], manual = [], notes = [...state.notes];
+  if (slot > 90) notes.unshift("Choose 30, 60 or 90 minutes. Chatswood allows up to 90 minutes per booking.");
+  else if (state.pending) notes.push("Checking the six tennis courts…");
+  else for (const iso of state.dates) {
+    let entry;
+    try { entry = chatswoodStarts(iso,state.days?.[iso],slot,after,before); } catch { entry = null; }
+    if (entry) entries.push(entry);
+    else manual.push(iso);
+  }
+  state.count = entries.reduce((n,e)=>n+Object.values(e.a).reduce((s,t)=>s+t.length,0),0);
+  state.manual = manual.length;
+  const info = notes.map(n=>`<p class="mut">${esc(n)}</p>`).join("");
+  if (entries.length) {
+    card.innerHTML = renderVenueMultiDay(CHATSWOOD,entries,after,before,run.dates.length>1,false);
+    const inner = card.firstElementChild;
+    if (manual.length || notes.length) inner.classList.remove("venue-empty");
+    inner.querySelector(".summary").insertAdjacentHTML("afterend",info);
+  } else {
+    card.innerHTML = `<div class="card"><div class="summary"><div class="head">${CHATSWOOD}</div>
+      <span class="mut">${manual.length ? "Official schedule" : "Casual hire"}</span></div>${info}
+      <details><summary>Rates &amp; contact · ${esc(DETAILS[CHATSWOOD].rate)}</summary>${venueMetaHtml(CHATSWOOD)}</details></div>`;
+  }
+  if (!manual.length) return state.count;
+  const hint = state.request ? "Automatic results were unavailable. Use the club links above." :
+    mobileChrome ? "For automatic filtering use Safari on iPhone or Chrome on a computer with Chatswood Capture." :
+    'For automatic filtering, install <a href="chatswood-capture.user.js" target="_blank" rel="noopener">Chatswood Capture</a> with Userscripts in Safari or Tampermonkey in desktop Chrome. Reload Court Search after installation.';
+  card.querySelector("details").insertAdjacentHTML("beforebegin",chatswoodCalendar(manual,slot)+`<div class="galuwa-note mut">${hint}</div>`);
+  const date = el("clubDate"), time = el("clubTime");
+  if (manual.includes(priorDate)) date.value = priorDate;
+  const updateLink = () => {
+    time.hidden = el("clubCheck").hidden = !time.value;
+    el("clubNoTimes").hidden = !!time.value;
+    if (!time.value) return;
+    el("clubCheck").href = CLUB_BOOKING+"Availability?"+new URLSearchParams({Date:date.value,Time:time.value,Duration:slot,Surface:1});
+  };
+  date.onchange = () => {
+    el("clubOpen").href = bookUrl(CHATSWOOD,date.value);
+    const selected = time.value || priorTime;
+    const dow = new Date(date.value+"T12:00:00").getDay();
+    const now = new Date().toLocaleString("sv-SE",{timeZone:"Australia/Sydney",hour12:false});
+    const close = dow===0 || dow===6 ? 1260 : 1320;
+    time.replaceChildren();
+    for (let m=dow===0 ? 480 : 420;m+slot<=close;m+=30) {
+      const t = fmt(m);
+      if (date.value+" "+t+":00" >= now && withinWindow(t,slot,after,before))
+        time.add(new Option(t,t,false,t===selected));
+    }
+    updateLink();
+  };
+  time.onchange = updateLink;
+  date.onchange();
+  return state.count;
+}
+
 function paintResults(run) {
   if (run !== currentRun || run.cancelled) return;
   const error = filterError();
@@ -2663,7 +2802,7 @@ function paintResults(run) {
   if (error) {
     if (!out.querySelector(".result-info")) out.innerHTML = '<div class="card err"></div>';
     out.querySelector(".result-info, .err").textContent = error;
-    for (const child of out.querySelectorAll("#galuwaCard, #resultCards")) child.hidden = true;
+    for (const child of out.querySelectorAll("#galuwaCard, #clubCard, #resultCards")) child.hidden = true;
     return;
   }
   const after = el("after").value, before = el("before").value;
@@ -2683,15 +2822,28 @@ function paintResults(run) {
     return {v,entries,first:venueEarliest(entries)};
   }).filter(item => item.entries.length);
   results.sort((a,b) => a.first - b.first || a.v.localeCompare(b.v));
-  const progress = !run.total ? "Galuwa tennis calendar" : loading ? `Checking ${run.done} of ${run.total} venue dates…` :
+  if (!out.querySelector(".result-info")) {
+    out.innerHTML = '<div class="result-info"></div><details id="weatherPanel" hidden><summary>Weather forecast</summary><div id="forecast"></div></details><div id="galuwaCard" class="card" hidden></div><div id="resultCards"></div><div id="clubCard" hidden></div>';
+  }
+  el("clubCard").hidden = !run.club;
+  if (run.club) {
+    matches += showChatswood(run,slot,after,before);
+    el("filter").disabled = false;
+  }
+  const clubOnly = run.club && !run.total && !run.galuwa;
+  const progress = loading ? `Checking ${run.done} of ${run.total} venue dates…` :
+    run.club?.pending ? "Checking Chatswood…" :
+    clubOnly && slot > 90 ? "Maximum booking length is 90 minutes" :
+    clubOnly && !run.club.dates.length ? "Dates outside the current booking window" :
+    clubOnly && run.club.manual && !matches ? "Check times with Chatswood" :
+    !run.total && !run.club ? "Galuwa tennis calendar" :
     matches ? `${matches} matching start time${matches === 1 ? "" : "s"}` :
+      run.club?.manual ? "Check Chatswood separately below" :
       run.galuwa ? "No matches at the other venues checked" : errors ? "No matches in the results received" : "No available times match your filters";
   const message = `${progress} · ${dayLabel(run.dates[0])}${run.dates.length > 1 ? " – " + dayLabel(run.dates.at(-1)) : ""}${errors ? " · " + errors + " unchecked" : ""}`;
   el("searchStatus").textContent = message;
-  if (!out.querySelector(".result-info")) {
-    out.innerHTML = '<div class="result-info"></div><details id="weatherPanel" hidden><summary>Weather forecast</summary><div id="forecast"></div></details><div id="galuwaCard" class="card" hidden></div><div id="resultCards"></div>';
-  }
-  out.querySelector(".result-info").textContent = message + (run.total && run.galuwa ? " · Galuwa shown separately" : "");
+  out.querySelector(".result-info").textContent = message + ((run.total || run.club) && run.galuwa ? " · Galuwa shown separately" : "") +
+    (matches && run.club?.manual ? " · Check Chatswood below" : "");
   el("galuwaCard").hidden = !run.galuwa;
   if (run.galuwa) {
     showGaluwa(run,slot,after,before);
@@ -2752,8 +2904,9 @@ async function runSearch(returned = false) {
     statusLine.textContent = "Use the official links below for Tennis Venues, or open the published page in Safari with Court Capture.";
   }
   const dates = Array.from({length:selectedCaptureDays()},(_,i)=>addDaysISO(chosen,i));
-  const automatic = venues.filter(v => v !== GALUWA);
+  const automatic = venues.filter(v => v !== GALUWA && v !== CHATSWOOD);
   const run = currentRun = {venues:automatic,dates,done:0,total:automatic.length*dates.length,
+    club:venues.includes(CHATSWOOD) ? chatswoodSearch(dates) : null,
     galuwa:venues.includes(GALUWA),
     rows:Object.fromEntries(venues.map(v=>[v,[]])), nodes:new Map()};
   const hours = new Map();
@@ -2763,6 +2916,7 @@ async function runSearch(returned = false) {
   el("out").scrollIntoView({block:"start"});
   ensureWeather().then(()=>paintResults(run)).catch(()=>{});
   const tasks = [];
+  if (run.club?.request) tasks.push(run.club.request.then(()=>paintResults(run)));
   for (const [i,iso] of dates.entries()) {
     for (const v of automatic) {
       const check = async () => {

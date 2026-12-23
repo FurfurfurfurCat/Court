@@ -23,7 +23,7 @@ contact** on a result for the casual hire details. Confirm prices when booking.
 
 ## Venues
 
-Ten venues are checked directly, seven use Court Capture and one uses an embedded calendar.
+Ten venues are checked directly, seven use Court Capture, and Galuwa and Chatswood have optional automatic filtering.
 
 | Venue | Source | How |
 |---|---|---|
@@ -31,6 +31,22 @@ Ten venues are checked directly, seven use Court Capture and one uses an embedde
 | Beecroft, Cowells Lane, Lane Cove West | tennisbcs.com.au | Automatic |
 | Marsfield, GPA, Ryde, Artarmon, Vince Barclay, Midson, Pennant Hills | tennisvenues.com.au | Automatic browser-assisted capture — see below |
 | Galuwa Lane Cove | Mindbody | Live tennis calendar with optional automatic filtering |
+| Chatswood Tennis Club | ClubSpark | Official schedule and start-time checks with optional automatic filtering |
+
+## Chatswood Tennis Club
+
+Choose 30, 60 or 90 minutes. Pick a date on the result card and use
+**Open full schedule** to see that day on ClubSpark. Choose a time and
+press **Check** to ask the club for a synthetic grass court in a new tab.
+The time selector lists possible searches. Only confirmed matches count in totals.
+
+For automatic filtering, install [Chatswood Capture](https://furfurfurfurcat.github.io/Court/chatswood-capture.user.js)
+with Userscripts in Safari or Tampermonkey in desktop Chrome. Allow it on
+Court Search and approve access to play.tennis.com.au, then reload the page.
+The helper requests the public timetable for the selected dates in one go.
+It excludes table tennis and sends only court details and open intervals back
+to Court Search. Confirm availability and complete your booking with ClubSpark.
+The club's published holiday closure applies from 25 Dec 2026 through 1 Jan 2027.
 
 ## Galuwa Lane Cove
 
