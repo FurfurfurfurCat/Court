@@ -1647,6 +1647,8 @@ async function krg(key, ymd, slot, hours) {
   for (const it of oh) {
     const b = it.BookableID || "";
     if (!b.startsWith("SC-")) continue;
+    // Bookable includes the Roseville Park Pavilion alongside the tennis courts.
+    if (key === "Roseville" && (b === "SC-348" || /pavilion/i.test(it.SectionName))) continue;
 
     const det = (it.OpeningHour && it.OpeningHour.Details) || [];
     const windows = [];
@@ -1669,18 +1671,29 @@ async function krg(key, ymd, slot, hours) {
   if (!ids.length) return { slots: {}, urls: {} };
 
   const bk = await getJSON(
-    `https://krg.bookable.net.au/api/v2/bookingbookablesinperiodandbookableids?bookableIdsStr=${ids.join(",")}&fromDate=${iso}T00:00:00&toDate=${iso}T23:59:59&hideCancelledBooking=true&selectedDatesStr=&hideClosure=true&hideWorkBooking=true`
+    `https://krg.bookable.net.au/api/v2/bookingbookablesinperiodandbookableids?bookableIdsStr=${ids.join(",")}&fromDate=${iso}T00:00:00&toDate=${iso}T23:59:59&hideCancelledBooking=true&selectedDatesStr=&hideClosure=false&hideWorkBooking=false`
   );
 
   if (!Array.isArray(bk)) throw new Error("Could not read the booking calendar");
   const booked = {};
+  const notices = [];
 
   for (const x of bk) {
-    if (ids.includes(x.BookableID) && x.Start_Date && x.End_Date) {
-      (booked[x.BookableID] = booked[x.BookableID] || []).push([
-        x.Start_Date.slice(11,16),
-        x.End_Date.slice(11,16)
-      ]);
+    if (!ids.includes(x.BookableID) || !x.Start_Date || !x.End_Date) continue;
+    if (x.BookingTypeID === 6 && x.PreventBooking === false) continue;
+    // Council timestamps are Sydney wall times. Clip multi-day works to this
+    // date before comparing times, including works ending exactly at midnight.
+    const first = x.Start_Date.slice(0,10), last = x.End_Date.slice(0,10);
+    if (first > iso || last < iso) continue;
+    const start = first < iso ? 0 : hm(x.Start_Date.slice(11,16));
+    const end = last > iso ? 1440 : hm(x.End_Date.slice(11,16)) + (Number(x.End_Date.slice(17,19)) > 0 ? 1 : 0);
+    if (start >= end) continue;
+    (booked[x.BookableID] ||= []).push([start,end]);
+    if (key === "Roseville" && x.BookableID === "SC-113" && x.PreventBooking && x.BookingTypeID === 6) {
+      const dateLabel = d => new Date(d+"T12:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"});
+      const until = x.End_Date.slice(11,19) === "00:00:00" ? addDaysISO(last,-1) : last;
+      const range = first === until ? dateLabel(first) : dateLabel(first) + " – " + dateLabel(until);
+      notices.push("Court 6 (hard court) · Maintenance · " + range + ". Affected times are excluded.");
     }
   }
 
@@ -1712,7 +1725,7 @@ async function krg(key, ymd, slot, hours) {
 
       while (t + slot <= end) {
         const se = t + slot;
-        const clash = (booked[b] || []).some(([s,e]) => hm(s) < se && t < hm(e));
+        const clash = (booked[b] || []).some(([s,e]) => s < se && t < e);
 
         if (!clash) free.add(fmt(t));
         t += 30;
@@ -1724,7 +1737,7 @@ async function krg(key, ymd, slot, hours) {
 
   // Bookable (Attekus) is a single-page app that keeps the date in client-side
   // state — no per-slot or per-date URL, so callers fall back to the venue page.
-  return { slots: out, urls: {} };
+  return { slots: out, urls: {}, notices };
 }
 
 function bcsHidden(html) {
@@ -1854,7 +1867,7 @@ async function checkVenue(v, ymd, hours) {
     }
   }
 
-  return { slots, urls, capturedAt };
+  return { slots, urls, capturedAt, notices:res.notices };
 }
 
 // --- Request throttling ---------------------------------------------------
@@ -2082,6 +2095,9 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
   const captured = capturedTimes[capturedTimes.length - 1];
   if (captured) {
     h += `<div class="capture-source">Official page · updated ${esc(captureTimeLabel(captured))}.</div>`;
+  }
+  for (const notice of new Set(entries.flatMap(e => e.notices || []))) {
+    h += `<div class="note"><span class="mi" aria-hidden="true">🔧</span><span>${esc(notice)}</span></div>`;
   }
 
   let rendered = false;

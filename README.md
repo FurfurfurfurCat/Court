@@ -173,7 +173,7 @@ Single HTML file, no build step, no dependencies, no framework.
 
 | Source | Access |
 |---|---|
-| Ku-ring-gai (Bookable/Attekus) | JSON API via Worker; opening hours minus bookings, sunrise/sunset applied |
+| Ku-ring-gai (Bookable/Attekus) | Opening hours adjusted for daylight, bookings, closures and maintenance. Roseville excludes the pavilion and shows the council’s current Court 6 maintenance dates. |
 | tennisbcs.com.au | ASP.NET pages via Worker; POST-driven date and pagination, scraped |
 | tennisvenues.com.au | Captured from the visible official page in the user's signed-in browser session |
 | Open-Meteo | Called directly from the browser; free, no key, CORS-friendly |
