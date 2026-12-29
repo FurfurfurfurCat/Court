@@ -507,6 +507,11 @@ a.t:active {
   text-decoration:underline;
 }
 
+.retry-check { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px }
+.retry-check button.secondary, .retry-check a.manual-link {
+  width:auto; margin:0; min-height:40px; padding:9px 12px; font-size:14px;
+}
+
 .capture-panel summary {
   cursor:pointer;
   font-weight:900;
@@ -1395,6 +1400,7 @@ async function getText(u) {
 async function councilList(path) {
   const response = await fetchWithTimeout("https://krg.bookable.net.au/api/v2/" + path,
     {credentials:"omit", cache:"no-store"}, 18000);
+  if (response.status === 403) throw new Error("The council declined this calendar request (403)");
   if (!response.ok) throw new Error("Council calendar unavailable (HTTP " + response.status + ")");
   const list = await response.json().catch(()=>null);
   if (!Array.isArray(list)) throw new Error("Council calendar unavailable");
@@ -1630,11 +1636,10 @@ function captureTimeLabel(value) {
 async function councilCalendar(vid, dates) {
   const first = dates[0], last = dates.at(-1);
   const venue = `venues/${vid}`;
-  const [spaces, hours, bookings] = await Promise.all([
-    councilList(`${venue}/bookables?externalOnly=true&excludeResource=true&hideNotInSeason=true&date=${first}&capacity=null`),
-    councilList(`organisations/1/${venue}/getopeninghours?fromDate=${first}&toDate=${last}&excludeResource=true`),
-    councilList(`${venue}/bookingbookablesinperiod?fromDate=${first}&toDate=${addDaysISO(last,1)}&hideCancelledBooking=true&hideClosure=false&hideWorkBooking=false&hideBookableWorkBooking=true&excludeResource=true&hideRequestOrApplication=true&applyOnlyShowConfirmedBooking=true`)
-  ]);
+  // Run one request per active venue at a time, stopping on a refused request.
+  const spaces = await councilList(`${venue}/bookables?externalOnly=true&excludeResource=true&hideNotInSeason=true&date=${first}&capacity=null`);
+  const hours = await councilList(`organisations/1/${venue}/getopeninghours?fromDate=${first}&toDate=${last}&excludeResource=true`);
+  const bookings = await councilList(`${venue}/bookingbookablesinperiod?fromDate=${first}&toDate=${addDaysISO(last,1)}&hideCancelledBooking=true&hideClosure=false&hideWorkBooking=false&hideBookableWorkBooking=true&excludeResource=true&hideRequestOrApplication=true&applyOnlyShowConfirmedBooking=true`);
   const courts = spaces.filter(s => s.BookableID?.startsWith("SC-") &&
     s.ExternalBookable && s.Active && s.Name && !excludedCourt(s.Name) &&
     s.ActivityTypes?.some(a => a.name === "Tennis"));
@@ -2038,10 +2043,25 @@ function renderVenueMultiDay(v, entries, after, before, multiDay, loading) {
     h += `<div class="note"><span class="mi" aria-hidden="true">🔧</span><span>${esc(notice)}</span></div>`;
   }
 
-  let rendered = false;
+  // One calendar request covers every selected day. Show one recovery action
+  // for the venue, even if that request failed across a two-week search.
+  const failed = entries.filter(e => e.error);
+  const canRetry = failed.length && (v in KRG || v in BCS);
+  if (canRetry) {
+    const dates = failed.map(e => dayLabel(e.iso)).join(", ");
+    const reason = failed[0].error === "HTTP 403" ? "The booking service declined this request (403)" : failed[0].error;
+    h += `<div class="note"><span aria-hidden="true">!</span><div>
+      ${esc(reason)}. Availability is unknown${failed.length < entries.length ? " for " + esc(dates) : ""}.
+      <div class="retry-check">
+        <button class="secondary" type="button" data-retry-venue="${esc(v)}" ${loading ? "disabled" : ""}>Retry ${esc(SHORT_VENUES[v] || v)}</button>
+        <a class="manual-link" href="${esc(bookUrl(v))}" target="_blank" rel="noopener">Official calendar ↗</a>
+      </div></div></div>`;
+  }
+  let rendered = !!canRetry;
 
   for (const e of entries) {
     if (e.error) {
+      if (canRetry) continue;
       if (multiDay) h += `<div class="court-day">${esc(dayLabel(e.iso))}</div>`;
       h += e.blocked && v in VENUES
         ? blockedNoteHtml(v, e.iso)
@@ -2793,6 +2813,7 @@ function paintResults(run) {
     clubOnly && run.club.manual && !matches ? "Check times with Chatswood" :
     !run.total && !run.club ? "Galuwa tennis calendar" :
     matches ? `${matches} matching start time${matches === 1 ? "" : "s"}` :
+      errors && errors === run.total && !run.galuwa && !run.club ? "Availability couldn’t be checked" :
       run.club?.manual ? "Check Chatswood separately below" :
       run.galuwa ? "No matches at the other venues checked" : errors ? "No matches in the results received" : "No available times match your filters";
   const message = `${progress} · ${dayLabel(run.dates[0])}${run.dates.length > 1 ? " – " + dayLabel(run.dates.at(-1)) : ""}${errors ? " · " + errors + " unchecked" : ""}`;
@@ -2809,11 +2830,17 @@ function paintResults(run) {
   const expanded = new Set([...holder.querySelectorAll("details[open]")].map(d=>d.dataset.venue));
   for (const {v,entries} of results) {
     let node = run.nodes.get(v);
-    const signature = [entries.length,slot,after,before,weatherCache.size].join("|");
+    const retrying = run.retrying?.has(v);
+    const signature = [entries.length,slot,after,before,weatherCache.size,retrying].join("|");
     if (!node || node.signature !== signature) {
       const template = document.createElement("template");
       template.innerHTML = renderVenueMultiDay(v,entries,after,before,run.dates.length > 1,entries.length < run.dates.length);
       const next = template.content.firstElementChild;
+      const retryButton = next.querySelector("[data-retry-venue]");
+      if (retrying && retryButton) {
+        retryButton.disabled = true;
+        retryButton.textContent = "Checking…";
+      }
       if (expanded.has(v)) next.querySelector("details").open = true;
       next.signature = signature;
       if (node) node.replaceWith(next);
@@ -2902,7 +2929,35 @@ async function runSearch(returned = false) {
   }
 }
 el("go").onclick = () => runSearch();
+async function retryVenue(button) {
+  const run = currentRun, v = button.dataset.retryVenue;
+  if (!run || run.cancelled || !run.venues.includes(v) || !(v in KRG || v in BCS) ||
+      run.rows[v].filter(Boolean).length !== run.dates.length || run.retrying?.has(v)) return;
+  const failures = run.rows[v].filter(e=>e.error);
+  if (!failures.length) return;
+  (run.retrying ||= new Set()).add(v);
+  run.calendars.delete(v);
+  paintResults(run);
+  try {
+    await Promise.all(failures.map(entry=>runLimited(async()=>{
+      if (run.cancelled) return;
+      const iso = entry.iso;
+      try {
+        run.rows[v][run.dates.indexOf(iso)] = {iso,...await checkVenue(v,iso,run)};
+      } catch (e) {
+        entry.error = e.message || "No response";
+      }
+    })));
+  } finally {
+    run.retrying.delete(v);
+    if (currentRun === run && !run.cancelled) {
+      paintResults(run);
+    }
+  }
+}
 el("out").addEventListener("click", event => {
+  const retry = event.target.closest("[data-retry-venue]");
+  if (retry) return retryVenue(retry);
   const link = event.target.closest(".auto-capture-link");
   if (!link) return;
   event.preventDefault();
