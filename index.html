@@ -1392,8 +1392,13 @@ async function getText(u) {
   return readBody(await fetchWithTimeout(prox(u)));
 }
 
-async function getJSON(u) {
-  return JSON.parse(await getText(u));
+async function councilList(path) {
+  const response = await fetchWithTimeout("https://krg.bookable.net.au/api/v2/" + path,
+    {credentials:"omit", cache:"no-store"}, 18000);
+  if (!response.ok) throw new Error("Council calendar unavailable (HTTP " + response.status + ")");
+  const list = await response.json().catch(()=>null);
+  if (!Array.isArray(list)) throw new Error("Council calendar unavailable");
+  return list;
 }
 
 async function postText(u, dataObj) {
@@ -1416,49 +1421,9 @@ function fmt(m) {
   return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 }
 
-// All KRG venues sit in the Ku-ring-gai council area; sunset varies < 1 min across it.
+// Reference point for the northern Sydney weather forecast.
 const KRG_LAT = -33.72;
 const KRG_LNG = 151.15;
-
-// First Sunday of a month, as a 1-based day number.
-function firstSunday(year, month) {
-  const dow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
-  return dow === 0 ? 1 : 8 - dow;
-}
-
-// Sydney UTC offset (hours): AEDT (+11) from first Sun Oct to first Sun Apr, else AEST (+10).
-function sydneyOffset(y, m, d) {
-  if (m > 10 || m < 4) return 11;
-  if (m > 4 && m < 10) return 10;
-  if (m === 10) return d >= firstSunday(y, 10) ? 11 : 10;
-  if (m === 4) return d < firstSunday(y, 4) ? 11 : 10;
-  return 10;
-}
-
-// Sunrise/sunset as local minutes-since-midnight (NOAA algorithm). setting=true -> sunset.
-function sunEventHM(y, mo, d, lat, lng, tzOffset, setting) {
-  const rad = Math.PI / 180, deg = 180 / Math.PI;
-  const N = Math.round((Date.UTC(y, mo - 1, d) - Date.UTC(y, 0, 0)) / 86400000);
-  const lngHour = lng / 15;
-  const t = N + (((setting ? 18 : 6) - lngHour) / 24);
-  const M = (0.9856 * t) - 3.289;
-  let L = M + (1.916 * Math.sin(M * rad)) + (0.020 * Math.sin(2 * M * rad)) + 282.634;
-  L = ((L % 360) + 360) % 360;
-  let RA = Math.atan(0.91764 * Math.tan(L * rad)) * deg;
-  RA = ((RA % 360) + 360) % 360;
-  const Lq = Math.floor(L / 90) * 90, RAq = Math.floor(RA / 90) * 90;
-  RA = (RA + (Lq - RAq)) / 15;
-  const sinDec = 0.39782 * Math.sin(L * rad);
-  const cosDec = Math.cos(Math.asin(sinDec));
-  const cosH = (Math.cos(90.833 * rad) - (sinDec * Math.sin(lat * rad))) / (cosDec * Math.cos(lat * rad));
-  if (cosH < -1 || cosH > 1) return null;
-  let H = setting ? Math.acos(cosH) * deg : 360 - Math.acos(cosH) * deg;
-  H /= 15;
-  const T = H + RA - (0.06571 * t) - 6.622;
-  const UT = (((T - lngHour) % 24) + 24) % 24;
-  const local = ((UT + tzOffset) % 24 + 24) % 24;
-  return Math.round(local * 60);
-}
 
 function aggregate(times, slot) {
   const n = slot / 30;
@@ -1660,115 +1625,63 @@ function captureTimeLabel(value) {
   return Number.isNaN(date.getTime()) ? "recently" : date.toLocaleString();
 }
 
-async function krg(key, ymd, slot, hours) {
-  const vid = KRG[key];
-  const iso = `${ymd.slice(0,4)}-${ymd.slice(4,6)}-${ymd.slice(6,8)}`;
-  // The KRG API numbers days 0=Sunday..6=Saturday, same as JS getDay().
-  const dow = new Date(iso + "T00:00:00").getDay();
-
-  if (!hours.has(vid)) {
-    hours.set(vid, getJSON(`https://krg.bookable.net.au/api/v2/venues/${vid}/getbaseopeninghourslist`)
-      .catch(error => { hours.delete(vid); throw error; }));
+// The council's public calendar supports direct, credential-free requests.
+// Use the same date range for all three lists. Bookings use an exclusive end.
+async function councilCalendar(vid, dates) {
+  const first = dates[0], last = dates.at(-1);
+  const venue = `venues/${vid}`;
+  const [spaces, hours, bookings] = await Promise.all([
+    councilList(`${venue}/bookables?externalOnly=true&excludeResource=true&hideNotInSeason=true&date=${first}&capacity=null`),
+    councilList(`organisations/1/${venue}/getopeninghours?fromDate=${first}&toDate=${last}&excludeResource=true`),
+    councilList(`${venue}/bookingbookablesinperiod?fromDate=${first}&toDate=${addDaysISO(last,1)}&hideCancelledBooking=true&hideClosure=false&hideWorkBooking=false&hideBookableWorkBooking=true&excludeResource=true&hideRequestOrApplication=true&applyOnlyShowConfirmedBooking=true`)
+  ]);
+  const courts = spaces.filter(s => s.BookableID?.startsWith("SC-") &&
+    s.ExternalBookable && s.Active && s.Name && !excludedCourt(s.Name) &&
+    s.ActivityTypes?.some(a => a.name === "Tennis"));
+  if (!courts.length || !hours.length || bookings.some(b=>!b.BookableID || !b.Start_Date || !b.End_Date)) {
+    throw new Error("Incomplete council calendar");
   }
-  const oh = await hours.get(vid);
-  if (!Array.isArray(oh) || !oh.some(it => it.BookableID?.startsWith("SC-"))) {
-    throw new Error("Court opening hours unavailable");
-  }
-  const courts = [];
+  return {courts, hours:new Map(hours.map(row=>[row.Key,row.Value])), bookings};
+}
 
-  for (const it of oh) {
-    const b = it.BookableID || "";
-    if (!b.startsWith("SC-")) continue;
-    if (excludedCourt(it.SectionName) || (key === "Roseville" && b === "SC-348")) continue;
-
-    const det = (it.OpeningHour && it.OpeningHour.Details) || [];
-    const windows = [];
-
-    for (const d of det) {
-      if (d.DayOfWeek === dow && d.IsOpen && d.OpenTime && d.CloseTime) {
-        windows.push({
-          open: d.OpenTime,
-          close: d.CloseTime,
-          useSunrise: !!d.UseSunrise,
-          useSunset: !!d.UseSunset
-        });
+function councilDay(key, iso, {courts, hours, bookings}) {
+  const slots = {}, notices = [];
+  const nextDay = addDaysISO(iso,1);
+  for (const court of courts) {
+    const id = court.BookableID;
+    const windows = hours.get(id)?.filter(w => w.Date?.slice(0,10) === iso);
+    if (!windows?.length) throw new Error("Council hours unavailable for this date");
+    const busy = [];
+    for (const booking of bookings) {
+      if (booking.BookableID !== id || (booking.BookingTypeID === 6 && booking.PreventBooking === false)) continue;
+      // Bookable returns local Sydney timestamps. Compare the full date and
+      // time so multi-day closures and partial hours block overlapping slots.
+      const start = booking.Buffer_Start || booking.Start_Date;
+      const end = (booking.Buffer_End || booking.End_Date).replace(/\.0+$/, "");
+      if (start >= nextDay+"T00:00:00" || end <= iso+"T00:00:00") continue;
+      busy.push([start,end]);
+      if (key === "Roseville" && id === "SC-113" && booking.PreventBooking && booking.BookingTypeID === 6) {
+        const dateLabel = d => new Date(d+"T12:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"});
+        const first = start.slice(0,10), last = end.slice(0,10);
+        const until = end.slice(11,19) === "00:00:00" ? addDaysISO(last,-1) : last;
+        const range = first === until ? dateLabel(first) : dateLabel(first) + " – " + dateLabel(until);
+        notices.push("Court 6 (hard court) · Maintenance · " + range + ". Affected times are excluded.");
       }
     }
-
-    if (windows.length) courts.push([b, it.SectionName || b, windows]);
-  }
-
-  const ids = courts.map(c => c[0]);
-  if (!ids.length) return { slots: {}, urls: {} };
-
-  const bk = await getJSON(
-    `https://krg.bookable.net.au/api/v2/bookingbookablesinperiodandbookableids?bookableIdsStr=${ids.join(",")}&fromDate=${iso}T00:00:00&toDate=${iso}T23:59:59&hideCancelledBooking=true&selectedDatesStr=&hideClosure=false&hideWorkBooking=false`
-  );
-
-  if (!Array.isArray(bk)) throw new Error("Could not read the booking calendar");
-  const booked = {};
-  const notices = [];
-
-  for (const x of bk) {
-    if (!ids.includes(x.BookableID) || !x.Start_Date || !x.End_Date) continue;
-    if (x.BookingTypeID === 6 && x.PreventBooking === false) continue;
-    // Council timestamps are Sydney wall times. Clip multi-day works to this
-    // date before comparing times, including works ending exactly at midnight.
-    const first = x.Start_Date.slice(0,10), last = x.End_Date.slice(0,10);
-    if (first > iso || last < iso) continue;
-    const start = first < iso ? 0 : hm(x.Start_Date.slice(11,16));
-    const end = last > iso ? 1440 : hm(x.End_Date.slice(11,16)) + (Number(x.End_Date.slice(17,19)) > 0 ? 1 : 0);
-    if (start >= end) continue;
-    (booked[x.BookableID] ||= []).push([start,end]);
-    if (key === "Roseville" && x.BookableID === "SC-113" && x.PreventBooking && x.BookingTypeID === 6) {
-      const dateLabel = d => new Date(d+"T12:00:00").toLocaleDateString("en-AU",{day:"numeric",month:"short",year:"numeric"});
-      const until = x.End_Date.slice(11,19) === "00:00:00" ? addDaysISO(last,-1) : last;
-      const range = first === until ? dateLabel(first) : dateLabel(first) + " – " + dateLabel(until);
-      notices.push("Court 6 (hard court) · Maintenance · " + range + ". Affected times are excluded.");
-    }
-  }
-
-  const out = {};
-
-  const y = +ymd.slice(0,4), mo = +ymd.slice(4,6), dd = +ymd.slice(6,8);
-  const tz = sydneyOffset(y, mo, dd);
-
-  for (const [b, name, windows] of courts) {
     const free = new Set();
-
     for (const w of windows) {
-      let t = hm(w.open);
-      let end = hm(w.close);
-      // A close time at/before the open time means it closes past midnight
-      // (e.g. "00:00:00" = midnight). Treat it as end-of-day so slots aren't lost.
-      if (end <= t) end += 1440;
-
-      // Unlit courts open at sunrise / close at sunset. Use the real sun times
-      // for this date so we don't list slots the venue actually blocks (e.g. after dark).
-      if (w.useSunrise) {
-        const sr = sunEventHM(y, mo, dd, KRG_LAT, KRG_LNG, tz, false);
-        if (sr != null) t = Math.max(t, sr);
-      }
-      if (w.useSunset) {
-        const ss = sunEventHM(y, mo, dd, KRG_LAT, KRG_LNG, tz, true);
-        if (ss != null) end = ss;
-      }
-
-      while (t + slot <= end) {
-        const se = t + slot;
-        const clash = (booked[b] || []).some(([s,e]) => s < se && t < e);
-
-        if (!clash) free.add(fmt(t));
-        t += 30;
+      if (!w.IsOpen || !w.Available) continue;
+      if (!w.OpenTime || !w.CloseTime) throw new Error("Incomplete court hours");
+      const close = w.IsCloseTimeNextDay ? 1440 : hm(w.CloseTime);
+      for (let t = hm(w.OpenTime); t+30 <= close; t+=30) {
+        const from = iso+"T"+fmt(t)+":00", to = iso+"T"+fmt(t+30)+":00";
+        if (court.LeadDateTime && from < court.LeadDateTime.slice(0,19)) continue;
+        if (!busy.some(([s,e]) => s < to && from < e)) free.add(fmt(t));
       }
     }
-
-    out[name] = [...free].sort();
+    slots[court.Name] = [...free].sort();
   }
-
-  // Bookable (Attekus) is a single-page app that keeps the date in client-side
-  // state — no per-slot or per-date URL, so callers fall back to the venue page.
-  return { slots: out, urls: {}, notices };
+  return {slots, urls:{}, notices};
 }
 
 function bcsHidden(html) {
@@ -1881,14 +1794,16 @@ async function bcs(key, ymd, slot) {
 }
 
 // Fetch half-hour starts once so duration and time filters stay local.
-async function checkVenue(v, ymd, hours) {
-  let res;
-  if (v in VENUES) {
-    res = capturedVenueResult(v, ymd, 30);
-    if (!res) throw new BlockedError("No capture for this date");
-  } else if (v in BCS) res = await bcs(v, ymd, 30);
-  else res = await krg(v, ymd, 30, hours);
-
+async function checkVenue(v, iso, run) {
+  if (v in KRG) {
+    // Share the in-flight lookup across dates, never across searches.
+    if (!run.calendars.has(v)) run.calendars.set(v,councilCalendar(KRG[v],run.dates));
+    return councilDay(v,iso,await run.calendars.get(v));
+  }
+  const ymd = iso.replace(/-/g,"");
+  if (v in BCS) return bcs(v, ymd, 30);
+  const res = capturedVenueResult(v, ymd, 30);
+  if (!res) throw new BlockedError("No capture for this date");
   return res;
 }
 
@@ -2948,8 +2863,7 @@ async function runSearch(returned = false) {
   const run = currentRun = {venues:automatic,dates,done:0,total:automatic.length*dates.length,
     club:venues.includes(CHATSWOOD) ? chatswoodSearch(dates) : null,
     galuwa:venues.includes(GALUWA),
-    rows:Object.fromEntries(venues.map(v=>[v,[]])), nodes:new Map()};
-  const hours = new Map();
+    rows:Object.fromEntries(venues.map(v=>[v,[]])), nodes:new Map(), calendars:new Map()};
   wxStart = chosen;
   setBusy(true);
   paintResults(run);
@@ -2962,7 +2876,7 @@ async function runSearch(returned = false) {
       const check = async () => {
         if (run.cancelled) return;
         try {
-          run.rows[v][i] = {iso,...await checkVenue(v,iso.replace(/-/g,""),hours)};
+          run.rows[v][i] = {iso,...await checkVenue(v,iso,run)};
         } catch (e) {
           run.rows[v][i] = {iso,error:e.message || "No response",blocked:!!e.blocked};
         }

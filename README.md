@@ -63,9 +63,9 @@ helper reads visible start times for the first available court. Changing the
 duration loads the matching tennis service. From and To filter those starts
 locally. Selecting a time and confirming a booking happen in Mindbody.
 
-The Ku-ring-gai courts include unlit ones, where the council opens at sunrise
-and closes at sunset. Those sunrise/sunset times are computed per date (NOAA
-algorithm) so the app doesn't offer you slots after dark.
+Ku-ring-gai searches use the public council calendar directly. Each search
+loads the selected date range once per venue, including date-specific daylight
+hours, booking lead times, maintenance and other bookings.
 
 ## Tennis Venues
 
@@ -135,8 +135,8 @@ shows direct links to the official times for these venues.
 
 ## Fork it
 
-You need your own proxy, because the council and BCS sites don't send CORS
-headers and a browser can't call them directly.
+The three tennisbcs.com.au venues require a proxy for their booking forms.
+Ku-ring-gai searches work without a proxy.
 
 1. **Deploy the Worker.** Cloudflare dashboard → Workers & Pages → Create →
    Worker. Paste `court-proxy-worker.js`, Deploy.
@@ -175,7 +175,7 @@ Single HTML file, no build step, no dependencies, no framework.
 
 | Source | Access |
 |---|---|
-| Ku-ring-gai (Bookable/Attekus) | Opening hours adjusted for daylight, bookings, closures and maintenance. Roseville excludes the pavilion and shows the council’s current Court 6 maintenance dates. |
+| Ku-ring-gai (Bookable/Attekus) | Direct public venue calendar with daily hours, booking lead times and closures. Roseville excludes the pavilion and shows the council’s current Court 6 maintenance dates. |
 | tennisbcs.com.au | ASP.NET pages via Worker; POST-driven date and pagination, scraped |
 | tennisvenues.com.au | Captured from the visible official page in the user's signed-in browser session |
 | Open-Meteo | Called directly from the browser; free, no key, CORS-friendly |
